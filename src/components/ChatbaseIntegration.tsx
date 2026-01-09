@@ -11,10 +11,11 @@ declare global {
 export function ChatbaseIntegration() {
   const { 
     transactions, 
-    portfolio, 
-    budgets, 
+    positions, 
+    budgetCategories, 
     savingsGoals, 
-    paperTradingBalance 
+    paperTradingBalance,
+    portfolioValue 
   } = useAppData();
   const { user } = useAuth();
 
@@ -24,25 +25,27 @@ export function ChatbaseIntegration() {
       if (window.chatbase) {
         clearInterval(checkChatbase);
         
-        // Calculate portfolio value
-        const portfolioValue = portfolio.reduce((sum, stock) => 
-          sum + (stock.currentPrice * stock.quantity), 0
-        );
+        // Calculate portfolio value from positions
+        const currentPortfolioValue = positions?.reduce((sum, position) => 
+          sum + (position?.currentValue || 0), 0
+        ) || 0;
 
         // Calculate total budget spent
-        const totalSpent = budgets.reduce((sum, budget) => sum + budget.spent, 0);
-        const totalBudgetLimit = budgets.reduce((sum, budget) => sum + budget.limit, 0);
+        const totalSpent = budgetCategories?.reduce((sum, budget) => sum + (budget?.spent || 0), 0) || 0;
+        const totalBudgetLimit = budgetCategories?.reduce((sum, budget) => sum + (budget?.allocated || 0), 0) || 0;
 
         // Calculate savings progress
-        const totalSavingsTarget = savingsGoals.reduce((sum, goal) => sum + goal.targetAmount, 0);
-        const totalSavingsCurrent = savingsGoals.reduce((sum, goal) => sum + goal.currentAmount, 0);
+        const totalSavingsTarget = savingsGoals?.reduce((sum, goal) => sum + (goal?.targetAmount || 0), 0) || 0;
+        const totalSavingsCurrent = savingsGoals?.reduce((sum, goal) => sum + (goal?.currentAmount || 0), 0) || 0;
 
         // Recent transactions summary
-        const recentTransactions = transactions.slice(0, 5).map(t => ({
-          category: t.category,
-          amount: t.amount,
-          date: t.date
-        }));
+        const recentTransactions = transactions?.slice(0, 5).map(t => ({
+          type: t?.type || 'Unknown',
+          symbol: t?.symbol || 'N/A',
+          quantity: t?.quantity || 0,
+          price: t?.price || 0,
+          timestamp: t?.timestamp
+        })) || [];
 
         // Create context string with user's financial data
         const contextData = {
@@ -51,13 +54,13 @@ export function ChatbaseIntegration() {
             email: user?.email
           },
           portfolio: {
-            totalValue: portfolioValue.toFixed(2),
-            stocks: portfolio.map(s => ({
-              symbol: s.symbol,
-              quantity: s.quantity,
-              currentPrice: s.currentPrice,
-              totalValue: (s.quantity * s.currentPrice).toFixed(2)
-            }))
+            totalValue: currentPortfolioValue.toFixed(2),
+            positions: positions?.map(p => ({
+              symbol: p?.symbol || 'N/A',
+              quantity: p?.quantity || 0,
+              currentPrice: p?.currentPrice || 0,
+              totalValue: (p?.currentValue || 0).toFixed(2)
+            })) || []
           },
           paperTrading: {
             balance: paperTradingBalance.toFixed(2)
@@ -66,26 +69,28 @@ export function ChatbaseIntegration() {
             totalSpent: totalSpent.toFixed(2),
             totalLimit: totalBudgetLimit.toFixed(2),
             remainingBudget: (totalBudgetLimit - totalSpent).toFixed(2),
-            categories: budgets.map(b => ({
-              category: b.category,
-              spent: b.spent,
-              limit: b.limit,
-              remaining: (b.limit - b.spent).toFixed(2)
-            }))
+            categories: budgetCategories?.map(b => ({
+              category: b?.name || 'Unknown',
+              spent: b?.spent || 0,
+              allocated: b?.allocated || 0,
+              remaining: ((b?.allocated || 0) - (b?.spent || 0)).toFixed(2)
+            })) || []
           },
           savings: {
             totalTarget: totalSavingsTarget.toFixed(2),
             totalCurrent: totalSavingsCurrent.toFixed(2),
-            progress: ((totalSavingsCurrent / totalSavingsTarget) * 100).toFixed(1) + '%',
-            goals: savingsGoals.map(g => ({
-              name: g.name,
-              target: g.targetAmount,
-              current: g.currentAmount,
-              deadline: g.deadline
-            }))
+            progress: totalSavingsTarget > 0 
+              ? ((totalSavingsCurrent / totalSavingsTarget) * 100).toFixed(1) + '%'
+              : '0%',
+            goals: savingsGoals?.map(g => ({
+              name: g?.name || 'Unknown',
+              target: g?.targetAmount || 0,
+              current: g?.currentAmount || 0,
+              deadline: g?.deadline || 'N/A'
+            })) || []
           },
           recentTransactions: recentTransactions,
-          summary: `User has a portfolio worth $${portfolioValue.toFixed(2)}, paper trading balance of $${paperTradingBalance.toFixed(2)}, has spent $${totalSpent.toFixed(2)} out of $${totalBudgetLimit.toFixed(2)} budget this month, and is ${((totalSavingsCurrent / totalSavingsTarget) * 100).toFixed(1)}% towards their savings goals.`
+          summary: `User has a portfolio worth ₹${currentPortfolioValue.toFixed(2)}, paper trading balance of ₹${paperTradingBalance.toFixed(2)}, has spent ₹${totalSpent.toFixed(2)} out of ₹${totalBudgetLimit.toFixed(2)} budget this month, and is ${totalSavingsTarget > 0 ? ((totalSavingsCurrent / totalSavingsTarget) * 100).toFixed(1) : '0'}% towards their savings goals.`
         };
 
         // Set context for Chatbase
@@ -108,7 +113,7 @@ export function ChatbaseIntegration() {
 
     // Cleanup
     return () => clearInterval(checkChatbase);
-  }, [transactions, portfolio, budgets, savingsGoals, paperTradingBalance, user]);
+  }, [transactions, positions, budgetCategories, savingsGoals, paperTradingBalance, portfolioValue, user]);
 
   return null; // This component doesn't render anything
 }

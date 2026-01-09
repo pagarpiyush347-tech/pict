@@ -3,7 +3,7 @@ import { TrendingUp, TrendingDown, Calendar, Download, FileText, Target, Award, 
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, Legend, AreaChart, Area, PieChart as RechartsPie, Pie, Cell, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar, ComposedChart } from 'recharts';
 
 export function Reports() {
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'profitloss' | 'performance' | 'tax' | 'goals'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'exports' | 'profitloss' | 'performance' | 'tax' | 'goals'>('dashboard');
   const [dateRange, setDateRange] = useState('6M');
   const [showFilters, setShowFilters] = useState(false);
   const [showDateDropdown, setShowDateDropdown] = useState(false);
@@ -50,6 +50,207 @@ export function Reports() {
     const link = document.createElement('a');
     link.href = url;
     link.download = `portfolio-report-${dateRange}-${new Date().toISOString().split('T')[0]}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const exportAsPDF = () => {
+    alert('PDF export will be generated. This would typically use a library like jsPDF or html2canvas.');
+  };
+
+  const exportAsCSV = () => {
+    const csvData = [
+      ['Metric', 'Value'],
+      ['Total Portfolio Value', `₹${currentValue?.toLocaleString() || 0}`],
+      ['Total Invested', `₹${totalInvested?.toLocaleString() || 0}`],
+      ['Total Returns', `₹${totalReturns?.toLocaleString() || 0}`],
+      ['Returns %', `${returnsPercentage?.toFixed(2) || 0}%`],
+      ['Health Score', healthScore.overall],
+      [''],
+      ['Top Performers'],
+      ['Stock', 'Returns %', 'Invested', 'Current Value'],
+      ...topPerformers.map(p => [p.name, p.returns, p.invested, p.current]),
+      [''],
+      ['Asset Allocation'],
+      ['Asset Type', 'Value', 'Percentage'],
+      ...assetAllocation.map(a => [a.name, a.value, a.percentage + '%'])
+    ];
+    
+    const csvContent = csvData.map(row => row.join(',')).join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `portfolio-report-${new Date().toISOString().split('T')[0]}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const emailReport = () => {
+    alert('Email report feature coming soon! Report will be sent to your registered email address.');
+  };
+
+  const generateTaxReport = () => {
+    const taxData = [
+      ['Tax Summary Report'],
+      ['Generated on:', new Date().toLocaleDateString()],
+      [''],
+      ['Category', 'Amount'],
+      ['Short-term Gains', `₹${taxSummary.shortTermGains.toLocaleString()}`],
+      ['Long-term Gains', `₹${taxSummary.longTermGains.toLocaleString()}`],
+      ['Dividend Income', `₹${taxSummary.dividendIncome.toLocaleString()}`],
+      ['Total Tax Liability', `₹${taxSummary.totalTaxLiability.toLocaleString()}`],
+      ['Tax Saved', `₹${taxSummary.taxSaved.toLocaleString()}`]
+    ];
+    
+    const csvContent = taxData.map(row => row.join(',')).join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `tax-summary-${new Date().toISOString().split('T')[0]}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const generatePortfolioAnalysis = () => {
+    exportAsCSV();
+  };
+
+  const generateSpendingReport = () => {
+    const spendingData = [
+      ['Monthly Spending Report'],
+      ['Generated on:', new Date().toLocaleDateString()],
+      [''],
+      ['Month', 'Profit', 'Loss', 'Net'],
+      ...monthlyBreakdown.map(m => [m.month, `₹${m.profit}`, `₹${m.loss}`, `₹${m.net}`])
+    ];
+    
+    const csvContent = spendingData.map(row => row.join(',')).join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `spending-report-${new Date().toISOString().split('T')[0]}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const generateFinancialHealth = () => {
+    const healthData = [
+      ['Financial Health Report'],
+      ['Generated on:', new Date().toLocaleDateString()],
+      [''],
+      ['Overall Score', healthScore.overall],
+      [''],
+      ['Metric', 'Score'],
+      ['Diversification', healthScore.diversification],
+      ['Risk Management', healthScore.riskManagement],
+      ['Cost Efficiency', healthScore.costEfficiency],
+      ['Tax Optimization', healthScore.taxOptimization]
+    ];
+    
+    const csvContent = healthData.map(row => row.join(',')).join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `financial-health-${new Date().toISOString().split('T')[0]}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const exportAllTransactions = () => {
+    alert('Exporting all transactions (0). This would include all transaction history.');
+  };
+
+  const exportBudgetData = () => {
+    alert('Exporting budget data (0 categories). This would include all budget categories and spending.');
+  };
+
+  const exportGoalsProgress = () => {
+    const goalsData = [
+      ['Financial Goals Progress'],
+      ['Generated on:', new Date().toLocaleDateString()],
+      [''],
+      ['Goal', 'Target', 'Current', 'Percentage', 'Timeline'],
+      ...goalsProgress.map(g => [g.goal, `₹${g.target.toLocaleString()}`, `₹${g.current.toLocaleString()}`, `${g.percentage}%`, g.timeline])
+    ];
+    
+    const csvContent = goalsData.map(row => row.join(',')).join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `goals-progress-${new Date().toISOString().split('T')[0]}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const generateMonthlyFinancialSummary = () => {
+    const totalIncome = monthlyBreakdown.reduce((sum, m) => sum + m.profit, 0);
+    const totalExpenses = monthlyBreakdown.reduce((sum, m) => sum + m.loss, 0);
+    const netAmount = totalIncome - totalExpenses;
+    
+    const summaryData = [
+      ['Monthly Financial Summary Report'],
+      ['Generated on:', new Date().toLocaleDateString()],
+      ['Report Period:', monthlyBreakdown[0]?.month + ' - ' + monthlyBreakdown[monthlyBreakdown.length - 1]?.month],
+      [''],
+      ['SUMMARY'],
+      ['Total Income', `₹${totalIncome.toLocaleString()}`],
+      ['Total Expenses', `₹${totalExpenses.toLocaleString()}`],
+      ['Net Savings', `₹${netAmount.toLocaleString()}`],
+      [''],
+      ['MONTHLY BREAKDOWN'],
+      ['Month', 'Income', 'Expenses', 'Net'],
+      ...monthlyBreakdown.map(m => [m.month, `₹${m.profit}`, `₹${m.loss}`, `₹${m.net}`]),
+      [''],
+      ['PORTFOLIO VALUE'],
+      ...performanceData.map(p => [p.month, `₹${p.portfolio.toLocaleString()}`])
+    ];
+    
+    const csvContent = summaryData.map(row => row.join(',')).join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `monthly-financial-summary-${new Date().toISOString().split('T')[0]}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const generateNetWorthReport = () => {
+    const latestValue = performanceData[performanceData.length - 1]?.portfolio || 0;
+    const totalAssetValue = assetAllocation.reduce((sum, a) => sum + a.value, 0);
+    
+    const netWorthData = [
+      ['Net Worth Report'],
+      ['Generated on:', new Date().toLocaleDateString()],
+      [''],
+      ['CURRENT NET WORTH', `₹${latestValue.toLocaleString()}`],
+      [''],
+      ['ASSET BREAKDOWN'],
+      ['Asset Type', 'Value', 'Percentage'],
+      ...assetAllocation.map(a => [a.name, `₹${a.value.toLocaleString()}`, `${a.percentage.toFixed(1)}%`]),
+      [''],
+      ['PORTFOLIO GROWTH'],
+      ['Month', 'Portfolio Value', 'Change'],
+      ...performanceData.map((p, i) => [
+        p.month, 
+        `₹${p.portfolio.toLocaleString()}`,
+        i > 0 ? `₹${(p.portfolio - performanceData[i-1].portfolio).toLocaleString()}` : '-'
+      ]),
+      [''],
+      ['Total Transactions', monthlyBreakdown.length]
+    ];
+    
+    const csvContent = netWorthData.map(row => row.join(',')).join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `net-worth-report-${new Date().toISOString().split('T')[0]}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -726,6 +927,17 @@ export function Reports() {
             Dashboard
           </button>
           <button
+            onClick={() => setActiveTab('exports')}
+            className={`pb-3 px-1 border-b-2 transition-colors flex items-center gap-2 ${
+              activeTab === 'exports'
+                ? 'border-gray-900 text-gray-900'
+                : 'border-transparent text-gray-500 hover:text-gray-700'
+            }`}
+          >
+            <Download className="w-4 h-4" />
+            Export Report
+          </button>
+          <button
             onClick={() => setActiveTab('profitloss')}
             className={`pb-3 px-1 border-b-2 transition-colors flex items-center gap-2 ${
               activeTab === 'profitloss'
@@ -735,17 +947,6 @@ export function Reports() {
           >
             <DollarSign className="w-4 h-4" />
             P&L Statement
-          </button>
-          <button
-            onClick={() => setActiveTab('performance')}
-            className={`pb-3 px-1 border-b-2 transition-colors flex items-center gap-2 ${
-              activeTab === 'performance'
-                ? 'border-gray-900 text-gray-900'
-                : 'border-transparent text-gray-500 hover:text-gray-700'
-            }`}
-          >
-            <TrendingUp className="w-4 h-4" />
-            Performance
           </button>
           <button
             onClick={() => setActiveTab('tax')}
@@ -758,19 +959,314 @@ export function Reports() {
             <FileText className="w-4 h-4" />
             Tax Report
           </button>
-          <button
-            onClick={() => setActiveTab('goals')}
-            className={`pb-3 px-1 border-b-2 transition-colors flex items-center gap-2 ${
-              activeTab === 'goals'
-                ? 'border-gray-900 text-gray-900'
-                : 'border-transparent text-gray-500 hover:text-gray-700'
-            }`}
-          >
-            <Target className="w-4 h-4" />
-            Goals Tracker
-          </button>
         </div>
       </div>
+
+      {/* Reports & Exports Tab */}
+      {activeTab === 'exports' && (
+        <div className="space-y-6">
+          {/* Innovation & Uniqueness Section */}
+          <div className="bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 rounded-xl p-8 border border-blue-200">
+            <h3 className="text-2xl font-bold text-red-600 mb-6">Innovation & Uniqueness</h3>
+            <ul className="space-y-4">
+              <li className="flex items-start gap-3">
+                <div className="w-2 h-2 bg-gray-900 rounded-full mt-2"></div>
+                <p className="text-gray-800">
+                  Like tax software, our reports let you <span className="font-bold text-gray-900">export in multiple formats instantly</span>—PDF, CSV, or Excel-ready.
+                </p>
+              </li>
+              <li className="flex items-start gap-3">
+                <div className="w-2 h-2 bg-gray-900 rounded-full mt-2"></div>
+                <p className="text-gray-800">
+                  <span className="font-bold text-gray-900">Competitors take hours;</span> we generate comprehensive reports with just 3 clicks.
+                </p>
+              </li>
+              <li className="flex items-start gap-3">
+                <div className="w-2 h-2 bg-gray-900 rounded-full mt-2"></div>
+                <p className="text-gray-800">
+                  Users say <span className="font-bold text-gray-900">"I need my tax summary by tomorrow"</span>—it's <span className="font-bold text-gray-900">auto-generated</span>, no manual spreadsheets or calculators.
+                </p>
+              </li>
+              <li className="flex items-start gap-3">
+                <div className="w-2 h-2 bg-gray-900 rounded-full mt-2"></div>
+                <p className="text-gray-800">
+                  Our AI engine <span className="font-bold text-gray-900">analyzes spending patterns in real-time</span>, updating insights without human input.
+                </p>
+              </li>
+              <li className="flex items-start gap-3">
+                <div className="w-2 h-2 bg-gray-900 rounded-full mt-2"></div>
+                <p className="text-gray-800">
+                  <span className="font-bold text-gray-900">Smart categorization</span> automatically detects recurring patterns and suggests budget optimizations.
+                </p>
+              </li>
+              <li className="flex items-start gap-3">
+                <div className="w-2 h-2 bg-gray-900 rounded-full mt-2"></div>
+                <p className="text-gray-800">
+                  <span className="font-bold text-gray-900">One-click compliance reports</span> for taxes, audits, or financial planning—ready when you need them.
+                </p>
+              </li>
+            </ul>
+          </div>
+
+          {/* Statistics Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="bg-white rounded-xl border border-gray-200 p-6 text-center hover:shadow-lg transition-all">
+              <p className="text-5xl font-bold text-gray-900 mb-2">0</p>
+              <p className="text-gray-700 font-medium mb-1">Reports Generated</p>
+              <p className="text-sm text-gray-500">Total count</p>
+            </div>
+
+            <div className="bg-white rounded-xl border border-gray-200 p-6 text-center hover:shadow-lg transition-all">
+              <p className="text-5xl font-bold text-gray-900 mb-2">0</p>
+              <p className="text-gray-700 font-medium mb-1">Data Points</p>
+              <p className="text-sm text-gray-500">Across all accounts</p>
+            </div>
+
+            <div className="bg-white rounded-xl border border-gray-200 p-6 text-center hover:shadow-lg transition-all">
+              <p className="text-5xl font-bold text-gray-900 mb-2">2</p>
+              <p className="text-gray-700 font-medium mb-1">Export Formats</p>
+              <p className="text-sm text-gray-500">PDF, CSV</p>
+            </div>
+
+            <div className="bg-white rounded-xl border border-gray-200 p-6 text-center hover:shadow-lg transition-all">
+              <p className="text-5xl font-bold text-gray-900 mb-2">0</p>
+              <p className="text-gray-700 font-medium mb-1">Total Transactions</p>
+              <p className="text-sm text-gray-500">All time</p>
+            </div>
+          </div>
+
+          {/* Report Templates */}
+          <div className="bg-white rounded-xl border border-gray-200 p-6">
+            <h3 className="text-xl font-bold text-gray-900 mb-6">Report Templates</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="p-4 border border-gray-200 rounded-xl hover:shadow-md transition-all">
+                <div className="flex items-start justify-between mb-3">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 bg-blue-100 rounded-lg">
+                      <DollarSign className="w-5 h-5 text-blue-600" />
+                    </div>
+                    <div>
+                      <h4 className="font-semibold text-gray-900">Tax Summary Report</h4>
+                      <p className="text-sm text-gray-500">Complete tax breakdown</p>
+                    </div>
+                  </div>
+                  <button onClick={generateTaxReport} className="px-3 py-1 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 transition-colors">
+                    Generate
+                  </button>
+                </div>
+              </div>
+
+              <div className="p-4 border border-gray-200 rounded-xl hover:shadow-md transition-all">
+                <div className="flex items-start justify-between mb-3">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 bg-green-100 rounded-lg">
+                      <PieChart className="w-5 h-5 text-green-600" />
+                    </div>
+                    <div>
+                      <h4 className="font-semibold text-gray-900">Portfolio Analysis</h4>
+                      <p className="text-sm text-gray-500">Investment performance</p>
+                    </div>
+                  </div>
+                  <button onClick={generatePortfolioAnalysis} className="px-3 py-1 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700 transition-colors">
+                    Generate
+                  </button>
+                </div>
+              </div>
+
+              <div className="p-4 border border-gray-200 rounded-xl hover:shadow-md transition-all">
+                <div className="flex items-start justify-between mb-3">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 bg-purple-100 rounded-lg">
+                      <Wallet className="w-5 h-5 text-purple-600" />
+                    </div>
+                    <div>
+                      <h4 className="font-semibold text-gray-900">Spending Report</h4>
+                      <p className="text-sm text-gray-500">Monthly breakdown</p>
+                    </div>
+                  </div>
+                  <button onClick={generateSpendingReport} className="px-3 py-1 bg-purple-600 text-white rounded-lg text-sm hover:bg-purple-700 transition-colors">
+                    Generate
+                  </button>
+                </div>
+              </div>
+
+              <div className="p-4 border border-gray-200 rounded-xl hover:shadow-md transition-all">
+                <div className="flex items-start justify-between mb-3">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 bg-orange-100 rounded-lg">
+                      <Activity className="w-5 h-5 text-orange-600" />
+                    </div>
+                    <div>
+                      <h4 className="font-semibold text-gray-900">Financial Health</h4>
+                      <p className="text-sm text-gray-500">Complete overview</p>
+                    </div>
+                  </div>
+                  <button onClick={generateFinancialHealth} className="px-3 py-1 bg-orange-600 text-white rounded-lg text-sm hover:bg-orange-700 transition-colors">
+                    Generate
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Available Reports */}
+          <div className="bg-white rounded-xl border border-gray-200 p-6">
+            <h3 className="text-2xl font-bold text-gray-900 mb-6">Available Reports</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {/* Monthly Financial Summary */}
+              <div className="border border-gray-200 rounded-xl p-6 hover:shadow-lg transition-all bg-gray-50">
+                <div className="flex items-start gap-4 mb-4">
+                  <div className="p-3 bg-blue-100 rounded-xl">
+                    <FileText className="w-6 h-6 text-blue-600" />
+                  </div>
+                  <div className="flex-1">
+                    <h4 className="font-bold text-gray-900 mb-2">Monthly Financial Summary</h4>
+                    <p className="text-sm text-gray-600">Complete overview of income, expenses, and savings for the month</p>
+                  </div>
+                </div>
+                <div className="mb-4">
+                  <p className="text-sm text-gray-700 mb-1"><span className="font-semibold">Preview:</span> Income: ₹{monthlyBreakdown.reduce((sum, m) => sum + m.profit, 0).toLocaleString()} | Expenses: ₹{monthlyBreakdown.reduce((sum, m) => sum + m.loss, 0).toLocaleString()} | Net: ₹{monthlyBreakdown.reduce((sum, m) => sum + m.net, 0).toLocaleString()}</p>
+                </div>
+                <div className="flex items-center justify-between">
+                  <p className="text-sm text-gray-600">Format: <span className="font-semibold">PDF</span></p>
+                  <button onClick={generateMonthlyFinancialSummary} className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-100 transition-colors">
+                    <Download className="w-4 h-4" />
+                    Generate
+                  </button>
+                </div>
+              </div>
+
+              {/* Spending Category Analysis */}
+              <div className="border border-gray-200 rounded-xl p-6 hover:shadow-lg transition-all bg-gray-50">
+                <div className="flex items-start gap-4 mb-4">
+                  <div className="p-3 bg-blue-100 rounded-xl">
+                    <PieChart className="w-6 h-6 text-blue-600" />
+                  </div>
+                  <div className="flex-1">
+                    <h4 className="font-bold text-gray-900 mb-2">Spending Category Analysis</h4>
+                    <p className="text-sm text-gray-600">Detailed breakdown of spending across all categories</p>
+                  </div>
+                </div>
+                <div className="mb-4">
+                  <p className="text-sm text-gray-700 mb-1"><span className="font-semibold">Preview:</span> {sectorPerformance.length} categories tracked | {monthlyBreakdown.length} expense transactions</p>
+                </div>
+                <div className="flex items-center justify-between">
+                  <p className="text-sm text-gray-600">Format: <span className="font-semibold">PDF/CSV</span></p>
+                  <button onClick={generateSpendingReport} className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-100 transition-colors">
+                    <Download className="w-4 h-4" />
+                    Generate
+                  </button>
+                </div>
+              </div>
+
+              {/* Net Worth Report */}
+              <div className="border border-gray-200 rounded-xl p-6 hover:shadow-lg transition-all bg-gray-50">
+                <div className="flex items-start gap-4 mb-4">
+                  <div className="p-3 bg-blue-100 rounded-xl">
+                    <TrendingUp className="w-6 h-6 text-blue-600" />
+                  </div>
+                  <div className="flex-1">
+                    <h4 className="font-bold text-gray-900 mb-2">Net Worth Report</h4>
+                    <p className="text-sm text-gray-600">Track your net worth changes over time</p>
+                  </div>
+                </div>
+                <div className="mb-4">
+                  <p className="text-sm text-gray-700 mb-1"><span className="font-semibold">Preview:</span> Current: ₹{(performanceData[performanceData.length - 1]?.portfolio || 0).toLocaleString()} | Based on {monthlyBreakdown.length} transactions</p>
+                </div>
+                <div className="flex items-center justify-between">
+                  <p className="text-sm text-gray-600">Format: <span className="font-semibold">PDF</span></p>
+                  <button onClick={generateNetWorthReport} className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-100 transition-colors">
+                    <Download className="w-4 h-4" />
+                    Generate
+                  </button>
+                </div>
+              </div>
+
+              {/* Budget vs Actual */}
+              <div className="border border-gray-200 rounded-xl p-6 hover:shadow-lg transition-all bg-gray-50">
+                <div className="flex items-start gap-4 mb-4">
+                  <div className="p-3 bg-blue-100 rounded-xl">
+                    <BarChart3 className="w-6 h-6 text-blue-600" />
+                  </div>
+                  <div className="flex-1">
+                    <h4 className="font-bold text-gray-900 mb-2">Budget vs Actual</h4>
+                    <p className="text-sm text-gray-600">Compare your budgeted amounts with actual spending</p>
+                  </div>
+                </div>
+                <div className="mb-4">
+                  <p className="text-sm text-gray-700 mb-1"><span className="font-semibold">Preview:</span> {assetAllocation.length} budget categories | Monthly budget: ₹{(performanceData[0]?.invested || 0).toLocaleString()}</p>
+                </div>
+                <div className="flex items-center justify-between">
+                  <p className="text-sm text-gray-600">Format: <span className="font-semibold">PDF/CSV</span></p>
+                  <button onClick={exportBudgetData} className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-100 transition-colors">
+                    <Download className="w-4 h-4" />
+                    Generate
+                  </button>
+                </div>
+              </div>
+
+              {/* Financial Goals Progress */}
+              <div className="border border-gray-200 rounded-xl p-6 hover:shadow-lg transition-all bg-gray-50">
+                <div className="flex items-start gap-4 mb-4">
+                  <div className="p-3 bg-blue-100 rounded-xl">
+                    <Target className="w-6 h-6 text-blue-600" />
+                  </div>
+                  <div className="flex-1">
+                    <h4 className="font-bold text-gray-900 mb-2">Financial Goals Progress</h4>
+                    <p className="text-sm text-gray-600">Status update on all your financial goals</p>
+                  </div>
+                </div>
+                <div className="mb-4">
+                  <p className="text-sm text-gray-700 mb-1"><span className="font-semibold">Preview:</span> {goalsProgress.length} active goals | Total target: ₹{goalsProgress.reduce((sum, g) => sum + g.target, 0).toLocaleString()}</p>
+                </div>
+                <div className="flex items-center justify-between">
+                  <p className="text-sm text-gray-600">Format: <span className="font-semibold">PDF</span></p>
+                  <button onClick={exportGoalsProgress} className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-100 transition-colors">
+                    <Download className="w-4 h-4" />
+                    Generate
+                  </button>
+                </div>
+              </div>
+
+              {/* Tax Preparation Summary */}
+              <div className="border border-gray-200 rounded-xl p-6 hover:shadow-lg transition-all bg-gray-50">
+                <div className="flex items-start gap-4 mb-4">
+                  <div className="p-3 bg-blue-100 rounded-xl">
+                    <FileText className="w-6 h-6 text-blue-600" />
+                  </div>
+                  <div className="flex-1">
+                    <h4 className="font-bold text-gray-900 mb-2">Tax Preparation Summary</h4>
+                    <p className="text-sm text-gray-600">Income and deduction summary for tax filing</p>
+                  </div>
+                </div>
+                <div className="mb-4">
+                  <p className="text-sm text-gray-700 mb-1"><span className="font-semibold">Preview:</span> Total income: ₹{(taxSummary.shortTermGains + taxSummary.longTermGains + taxSummary.dividendIncome).toLocaleString()} | Total expenses: ₹{taxSummary.totalTaxLiability.toLocaleString()}</p>
+                </div>
+                <div className="flex items-center justify-between">
+                  <p className="text-sm text-gray-600">Format: <span className="font-semibold">PDF/CSV</span></p>
+                  <button onClick={generateTaxReport} className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-100 transition-colors">
+                    <Download className="w-4 h-4" />
+                    Generate
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Recent Reports */}
+          <div className="bg-white rounded-xl border border-gray-200 p-6">
+            <h3 className="text-2xl font-bold text-gray-900 mb-6">Recent Reports</h3>
+            <div className="flex flex-col items-center justify-center py-12">
+              <div className="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mb-4">
+                <FileText className="w-10 h-10 text-gray-400" />
+              </div>
+              <p className="text-gray-600 font-medium mb-2">No reports generated yet</p>
+              <p className="text-sm text-gray-500">Generate your first report to see it here</p>
+            </div>
+          </div>
+        </div>
+      )}
+
 
       {/* Dashboard Tab */}
       {activeTab === 'dashboard' && (
@@ -1265,123 +1761,6 @@ export function Reports() {
         </div>
       )}
 
-      {/* Performance Tab */}
-      {activeTab === 'performance' && (
-        <div className="space-y-6">
-          {/* Performance Overview Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white rounded-xl border border-gray-200 p-5 hover:shadow-lg transition-all duration-300">
-              <div className="flex items-center justify-between mb-3">
-                <p className="text-sm text-gray-600 font-medium">CAGR</p>
-                <div className="p-2 bg-blue-50 rounded-lg">
-                  <TrendingUp className="w-4 h-4 text-blue-600" />
-                </div>
-              </div>
-              <p className="text-3xl font-bold text-gray-900 mb-1">14.2%</p>
-              <p className="text-xs text-gray-500">Compound Annual Growth</p>
-            </div>
-
-            <div className="bg-white rounded-xl border border-gray-200 p-5 hover:shadow-lg transition-all duration-300">
-              <div className="flex items-center justify-between mb-3">
-                <p className="text-sm text-gray-600 font-medium">XIRR</p>
-                <div className="p-2 bg-emerald-50 rounded-lg">
-                  <Activity className="w-4 h-4 text-emerald-600" />
-                </div>
-              </div>
-              <p className="text-3xl font-bold text-gray-900 mb-1">15.8%</p>
-              <p className="text-xs text-gray-500">Extended Internal Rate</p>
-            </div>
-
-            <div className="bg-white rounded-xl border border-gray-200 p-5 hover:shadow-lg transition-all duration-300">
-              <div className="flex items-center justify-between mb-3">
-                <p className="text-sm text-gray-600 font-medium">Sharpe Ratio</p>
-                <div className="p-2 bg-purple-50 rounded-lg">
-                  <Trophy className="w-4 h-4 text-purple-600" />
-                </div>
-              </div>
-              <p className="text-3xl font-bold text-gray-900 mb-1">{riskMetrics.sharpeRatio.toFixed(2)}</p>
-              <p className="text-xs text-gray-500">Risk-adjusted Returns</p>
-            </div>
-
-            <div className="bg-white rounded-xl border border-gray-200 p-5 hover:shadow-lg transition-all duration-300">
-              <div className="flex items-center justify-between mb-3">
-                <p className="text-sm text-gray-600 font-medium">Alpha</p>
-                <div className="p-2 bg-orange-50 rounded-lg">
-                  <Zap className="w-4 h-4 text-orange-600" />
-                </div>
-              </div>
-              <p className="text-3xl font-bold text-gray-900 mb-1">+{riskMetrics.alpha.toFixed(1)}%</p>
-              <p className="text-xs text-gray-500">Excess vs Benchmark</p>
-            </div>
-          </div>
-
-          {/* Sector Performance Analysis */}
-          <div className="bg-white rounded-xl border border-gray-200 p-6">
-            <h3 className="text-gray-900 font-semibold mb-5">Sector Performance</h3>
-            <div className="space-y-3">
-              {sectorPerformance.map((sector, idx) => (
-                <div key={idx} className="p-3 hover:bg-gray-50 rounded-lg transition-all">
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-2">
-                      <div className={`w-2 h-2 rounded-full ${
-                        idx === 0 ? 'bg-blue-500' :
-                        idx === 1 ? 'bg-emerald-500' :
-                        idx === 2 ? 'bg-purple-500' :
-                        idx === 3 ? 'bg-orange-500' :
-                        'bg-gray-500'
-                      }`}></div>
-                      <h4 className="text-sm font-medium text-gray-900">{sector.sector}</h4>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span className="text-xs text-gray-500">{sector.allocation}%</span>
-                      <span className={`text-sm font-bold ${
-                        sector.returns >= 0 ? 'text-emerald-600' : 'text-red-600'
-                      }`}>
-                        {sector.returns >= 0 ? '+' : ''}{sector.returns.toFixed(1)}%
-                      </span>
-                    </div>
-                  </div>
-                  <div className="w-full bg-gray-100 rounded-full h-1.5">
-                    <div 
-                      className={`h-1.5 rounded-full ${
-                        sector.returns >= 0 ? 'bg-emerald-500' : 'bg-red-500'
-                      }`}
-                      style={{ width: `${Math.min(Math.abs(sector.returns) * 5, 100)}%` }}
-                    ></div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Historical Performance Chart */}
-          <div className="bg-white rounded-xl border border-gray-200 p-6">
-            <h3 className="text-gray-900 font-semibold mb-5">Portfolio vs Benchmark</h3>
-            <ResponsiveContainer width="100%" height={300}>
-              <AreaChart data={performanceData}>
-                <defs>
-                  <linearGradient id="colorPortfolio" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
-                    <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
-                  </linearGradient>
-                  <linearGradient id="colorBenchmark" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.3}/>
-                    <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#6b7280' }} />
-                <YAxis tick={{ fontSize: 12, fill: '#6b7280' }} />
-                <Tooltip />
-                <Legend />
-                <Area type="monotone" dataKey="portfolio" stroke="#3b82f6" fillOpacity={1} fill="url(#colorPortfolio)" name="Your Portfolio" strokeWidth={2} />
-                <Area type="monotone" dataKey="benchmark" stroke="#10b981" fillOpacity={1} fill="url(#colorBenchmark)" name="Benchmark" strokeWidth={2} />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      )}
-
       {/* Tax Report Tab */}
       {activeTab === 'tax' && (
         <div className="space-y-6">
@@ -1447,67 +1826,6 @@ export function Reports() {
                 </ul>
               </div>
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* Goals Tracker Tab */}
-      {activeTab === 'goals' && (
-        <div className="space-y-6">
-          {isLiveUpdating && (
-            <div className="flex items-center gap-2 px-4 py-2 bg-purple-50 rounded-lg border border-purple-200 w-fit">
-              <div className="w-2 h-2 bg-purple-500 rounded-full animate-pulse"></div>
-              <span className="text-sm text-purple-700">Goals progress updating automatically</span>
-            </div>
-          )}
-          <div className="grid grid-cols-1 gap-6">
-            {goalsProgress.map((goal, idx) => {
-              const isAchieved = goal.percentage >= 100;
-              return (
-                <div key={idx} className="bg-white rounded-xl border border-gray-200 p-6 hover:shadow-xl transition-all duration-300 hover:scale-[1.01]">
-                  <div className="flex items-start justify-between mb-4">
-                    <div>
-                      <div className="flex items-center gap-3 mb-2">
-                        <h4 className="text-lg text-gray-900 font-semibold">{goal.goal}</h4>
-                        {isAchieved && (
-                          <div className="flex items-center gap-1 px-3 py-1 bg-emerald-100 rounded-full">
-                            <CheckCircle className="w-4 h-4 text-emerald-600" />
-                            <span className="text-xs text-emerald-700 font-medium">Achieved</span>
-                          </div>
-                        )}
-                      </div>
-                      <p className="text-sm text-gray-500">Timeline: {goal.timeline}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-2xl text-gray-900 font-bold transition-all duration-500">₹{(goal.current / 100000).toFixed(1)}L</p>
-                      <p className="text-xs text-gray-500">of ₹{(goal.target / 100000).toFixed(0)}L</p>
-                    </div>
-                  </div>
-                  <div className="mb-3">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-sm text-gray-600">Progress</span>
-                      <span className="text-sm text-gray-900 font-bold transition-all duration-500">{goal.percentage.toFixed(1)}%</span>
-                    </div>
-                    <div className="w-full bg-gray-100 rounded-full h-3 overflow-hidden">
-                      <div
-                        className={`h-3 rounded-full transition-all duration-1000 ${
-                          isAchieved ? 'bg-gradient-to-r from-emerald-500 to-emerald-600' : 'bg-gradient-to-r from-blue-500 to-purple-500'
-                        }`}
-                        style={{ width: `${Math.min(goal.percentage, 100)}%` }}
-                      />
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-gray-600">
-                      Monthly SIP: <span className="font-semibold text-gray-900">₹{Math.round((goal.target - goal.current) / 120).toLocaleString()}</span>
-                    </span>
-                    <span className="text-gray-600">
-                      Projected completion: <span className="font-semibold text-gray-900">{goal.timeline}</span>
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
           </div>
         </div>
       )}

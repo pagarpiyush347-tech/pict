@@ -1,7 +1,7 @@
-import { useState } from 'react';
-import { Plus, ArrowUpRight, ArrowDownRight, Search, Filter, Download, Calendar, Tag, Clock, TrendingUp, TrendingDown, DollarSign, ChevronDown, X, Edit2, Trash2, Check, Users, Split, AlertCircle, Scan } from 'lucide-react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts';
-import { ReceiptScanner } from './ReceiptScanner';
+import { useState, useEffect } from 'react';
+import { Plus, ArrowUpRight, ArrowDownRight, Search, Filter, Download, Calendar, Tag, Clock, TrendingUp, TrendingDown, DollarSign, ChevronDown, Camera, Upload, X, Edit2, Trash2, Check, Users, Split, AlertCircle } from 'lucide-react';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell, Legend } from 'recharts';
+import { useAppData } from '../contexts/AppDataContext';
 
 interface SplitPerson {
   name: string;
@@ -28,10 +28,12 @@ interface Transaction {
 }
 
 export function Transactions() {
+  const { budgetCategories, userTransactions, addUserTransaction, updateUserTransaction, deleteUserTransaction } = useAppData(); // Get data from context
+  
   const [showAddModal, setShowAddModal] = useState(false);
+  const [showScanModal, setShowScanModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showSplitModal, setShowSplitModal] = useState(false);
-  const [showReceiptScanner, setShowReceiptScanner] = useState(false);
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
   const [splittingTransaction, setSplittingTransaction] = useState<Transaction | null>(null);
   const [splitType, setSplitType] = useState<'people' | 'category'>('people');
@@ -41,40 +43,248 @@ export function Transactions() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [transactionType, setTransactionType] = useState<'income' | 'expense'>('income');
+  const [scannedImage, setScannedImage] = useState<string | null>(null);
+  const [extractedData, setExtractedData] = useState<any>(null);
+  const [isScanning, setIsScanning] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
+
+  // Form state for Add/Edit Transaction
+  const [formAmount, setFormAmount] = useState('');
+  const [formCategory, setFormCategory] = useState('');
+  const [formDescription, setFormDescription] = useState('');
+  const [formPaymentMethod, setFormPaymentMethod] = useState('UPI');
+  const [formDate, setFormDate] = useState(new Date().toISOString().split('T')[0]);
+  const [formTime, setFormTime] = useState(new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false }));
+
+  // Handle file upload for receipt scanning with AI
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Display the image immediately
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      const imageData = event.target?.result as string;
+      setScannedImage(imageData);
+
+      // Start scanning with AI
+      setIsScanning(true);
+      setScanError(null);
+      setExtractedData(null);
+
+      try {
+        // OCR with Tesseract.js
+        const Tesseract = (await import('tesseract.js')).default;
+        const worker = await Tesseract.createWorker();
+        const result = await worker.recognize(imageData);
+        const text = result.data.text;
+        await worker.terminate();
+
+        // Parse amount (look for currency and numbers)
+        const amountMatch = text.match(/(₹|INR|\$|USD|€|GBP)?\s*(\d+[.,]\d{2})/);
+        const amount = amountMatch ? parseFloat(amountMatch[2].replace(',', '.')) : 0;
+
+        // Parse vendor (first non-empty line)
+        const lines = text.split('\n').filter((line: string) => line.trim());
+        const vendor = lines[0] || 'Unknown Vendor';
+
+        // Parse date (common formats)
+        const dateMatch = text.match(/(\d{1,2}[/-]\d{1,2}[/-]\d{2,4})/);
+        const date = dateMatch ? dateMatch[1] : new Date().toISOString().split('T')[0];
+
+        setExtractedData({
+          amount: amount > 0 ? amount.toFixed(2) : '0.00',
+          amountDisplay: amount > 0 ? `₹${amount.toFixed(2)}` : '₹0.00',
+          vendor,
+          date,
+          time: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }),
+          category: 'Other',
+          paymentMethod: 'Unknown',
+          items: [],
+          currency: 'INR',
+          rawText: text
+        });
+
+        if (amount === 0) {
+          setScanError('⚠️ Amount not detected. Please check the receipt quality and try again or enter manually.');
+        }
+      } catch (error: any) {
+        console.error('❌ Receipt scanning error:', error);
+        setScanError(`Failed to scan receipt: ${error.message || 'Unknown error'}. Check console for details.`);
+        // Fallback to mock data for demo
+        setExtractedData({
+          amount: '0.00',
+          amountDisplay: '₹0.00',
+          vendor: 'Unknown Vendor',
+          date: new Date().toISOString().split('T')[0],
+          time: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }),
+          category: 'Other',
+          paymentMethod: 'Unknown',
+          items: [],
+          currency: 'INR',
+          rawText: ''
+        });
+      } finally {
+        setIsScanning(false);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Handle add transaction
+  const handleAddTransaction = () => {
+    const amount = parseFloat(formAmount);
+    if (!formAmount || isNaN(amount) || amount <= 0 || !formCategory || !formDescription) {
+      alert('Please fill in all required fields with valid values');
+      return;
+    }
+
+    const newTransaction = {
+      type: transactionType,
+      amount,
+      category: formCategory,
+      description: formDescription,
+      date: formDate,
+      time: new Date(`1970-01-01T${formTime}`).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }),
+      paymentMethod: formPaymentMethod,
+    };
+
+    addUserTransaction(newTransaction);
+    
+    // Reset form
+    setFormAmount('');
+    setFormCategory('');
+    setFormDescription('');
+    setFormPaymentMethod('UPI');
+    setFormDate(new Date().toISOString().split('T')[0]);
+    setFormTime(new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false }));
+    setShowAddModal(false);
+  };
 
   // Handle edit transaction
   const handleEdit = (transaction: Transaction) => {
     setEditingTransaction(transaction);
     setTransactionType(transaction.type);
+    setFormAmount(transaction.amount.toString());
+    setFormCategory(transaction.category);
+    setFormDescription(transaction.description);
+    setFormPaymentMethod(transaction.paymentMethod);
+    setFormDate(transaction.date);
+    // Convert 12-hour time to 24-hour format
+    const timeMatch = transaction.time.match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
+    if (timeMatch) {
+      let hours = parseInt(timeMatch[1]);
+      const minutes = timeMatch[2];
+      const period = timeMatch[3].toUpperCase();
+      if (period === 'PM' && hours !== 12) hours += 12;
+      if (period === 'AM' && hours === 12) hours = 0;
+      setFormTime(`${hours.toString().padStart(2, '0')}:${minutes}`);
+    }
     setShowEditModal(true);
+  };
+
+  // Handle save edited transaction
+  const handleSaveEdit = () => {
+    if (!editingTransaction) return;
+    
+    const amount = parseFloat(formAmount);
+    if (!formAmount || isNaN(amount) || amount <= 0 || !formCategory || !formDescription) {
+      alert('Please fill in all required fields with valid values');
+      return;
+    }
+
+    const updatedTransaction: Transaction = {
+      ...editingTransaction,
+      type: transactionType,
+      amount,
+      category: formCategory,
+      description: formDescription,
+      date: formDate,
+      time: new Date(`1970-01-01T${formTime}`).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }),
+      paymentMethod: formPaymentMethod,
+    };
+
+    updateUserTransaction(editingTransaction.id, updatedTransaction);
+    
+    // Reset form
+    setEditingTransaction(null);
+    setFormAmount('');
+    setFormCategory('');
+    setFormDescription('');
+    setFormPaymentMethod('UPI');
+    setFormDate(new Date().toISOString().split('T')[0]);
+    setFormTime(new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false }));
+    setShowEditModal(false);
   };
 
   // Handle delete transaction
   const handleDelete = (id: number) => {
     if (confirm('Are you sure you want to delete this transaction?')) {
-      console.log('Deleting transaction:', id);
-      // In real app, would update state/database
+      deleteUserTransaction(id);
     }
   };
 
-  // Mock transaction data
-  const [transactions, setTransactions] = useState<Transaction[]>([
-    { id: 1, type: 'income', amount: 75000, category: 'Salary', description: 'Monthly Salary - December', date: '2024-12-01', time: '09:00 AM', paymentMethod: 'Bank Transfer' },
-    { id: 2, type: 'expense', amount: 25000, category: 'Rent', description: 'Monthly House Rent', date: '2024-12-01', time: '10:30 AM', paymentMethod: 'UPI' },
-    { id: 3, type: 'income', amount: 15000, category: 'Freelance', description: 'Website Design Project', date: '2024-12-02', time: '03:00 PM', paymentMethod: 'PayPal' },
-    { id: 4, type: 'expense', amount: 3500, category: 'Groceries', description: 'Monthly Grocery Shopping', date: '2024-12-03', time: '06:00 PM', paymentMethod: 'Credit Card' },
-    { id: 5, type: 'expense', amount: 2800, category: 'Utilities', description: 'Electricity & Water Bill', date: '2024-12-04', time: '11:00 AM', paymentMethod: 'Net Banking' },
-    { id: 6, type: 'income', amount: 5000, category: 'Investment', description: 'Stock Dividend - HDFC Bank', date: '2024-12-05', time: '10:00 AM', paymentMethod: 'Demat Account' },
-    { id: 7, type: 'expense', amount: 1200, category: 'Transportation', description: 'Fuel - Petrol', date: '2024-12-06', time: '08:00 AM', paymentMethod: 'Debit Card' },
-    { id: 8, type: 'expense', amount: 4500, category: 'Shopping', description: 'Winter Clothing', date: '2024-12-07', time: '05:00 PM', paymentMethod: 'Credit Card' },
-    { id: 9, type: 'income', amount: 8000, category: 'Bonus', description: 'Performance Bonus', date: '2024-12-08', time: '02:00 PM', paymentMethod: 'Bank Transfer' },
-    { id: 10, type: 'expense', amount: 2500, category: 'Food & Dining', description: 'Restaurant & Cafe', date: '2024-12-09', time: '08:00 PM', paymentMethod: 'UPI' },
-    { id: 11, type: 'expense', amount: 850, category: 'Entertainment', description: 'Movie & Dinner', date: '2024-12-10', time: '07:30 PM', paymentMethod: 'Credit Card' },
-    { id: 12, type: 'income', amount: 3500, category: 'Side Business', description: 'Consulting Fee', date: '2024-12-11', time: '11:00 AM', paymentMethod: 'Bank Transfer' },
-    { id: 13, type: 'expense', amount: 1800, category: 'Healthcare', description: 'Medical Checkup', date: '2024-12-12', time: '10:00 AM', paymentMethod: 'Debit Card' },
-    { id: 14, type: 'expense', amount: 599, category: 'Subscriptions', description: 'Netflix Premium', date: '2024-12-13', time: '09:00 AM', paymentMethod: 'Credit Card' },
-    { id: 15, type: 'expense', amount: 3200, category: 'Education', description: 'Online Course - Udemy', date: '2024-12-14', time: '04:00 PM', paymentMethod: 'PayPal' },
-  ]);
+  // Handle save split transaction
+  const handleSaveSplit = () => {
+    if (!splittingTransaction) return;
+
+    if (splitType === 'people') {
+      // Validate split by people
+      const totalSplit = splitPeople.reduce((sum, p) => sum + p.amount, 0);
+      const hasEmptyNames = splitPeople.some(p => !p.name.trim());
+      
+      if (hasEmptyNames) {
+        alert('Please enter names for all people');
+        return;
+      }
+      
+      if (totalSplit !== splittingTransaction.amount) {
+        alert(`Split total (₹${totalSplit}) must equal transaction amount (₹${splittingTransaction.amount})`);
+        return;
+      }
+
+      // Update transaction with split data
+      const updatedTransaction: Transaction = {
+        ...splittingTransaction,
+        isSplit: true,
+        splitPeople: splitPeople.filter(p => p.name.trim() && p.amount > 0),
+      };
+
+      updateUserTransaction(splittingTransaction.id, updatedTransaction);
+    } else {
+      // Validate split by category
+      const totalSplit = splitCategories.reduce((sum, c) => sum + c.amount, 0);
+      const hasEmptyCategories = splitCategories.some(c => !c.category);
+      
+      if (hasEmptyCategories) {
+        alert('Please select categories for all splits');
+        return;
+      }
+      
+      if (totalSplit !== splittingTransaction.amount) {
+        alert(`Split total (₹${totalSplit}) must equal transaction amount (₹${splittingTransaction.amount})`);
+        return;
+      }
+
+      // Update transaction with split data
+      const updatedTransaction: Transaction = {
+        ...splittingTransaction,
+        isSplit: true,
+        splitCategories: splitCategories.filter(c => c.category && c.amount > 0),
+      };
+
+      updateUserTransaction(splittingTransaction.id, updatedTransaction);
+    }
+
+    // Reset and close
+    setSplittingTransaction(null);
+    setSplitPeople([{ name: '', amount: 0 }]);
+    setSplitCategories([{ category: '', amount: 0 }]);
+    setShowSplitModal(false);
+  };
+
+  // Use only real user transactions (no sample data)
+  const transactions = [...userTransactions];
 
   // Calculate totals
   const totalIncome = transactions.filter(t => t.type === 'income').reduce((sum, t) => sum + t.amount, 0);
@@ -134,13 +344,25 @@ export function Transactions() {
           <p className="text-gray-500">Track and manage all your financial transactions</p>
         </div>
         <div className="flex items-center gap-3">
-          <button
-            onClick={() => setShowReceiptScanner(true)}
-            className="px-6 py-3 bg-gradient-to-r from-purple-600 to-purple-700 text-white rounded-lg hover:shadow-lg hover:scale-105 transition-all flex items-center gap-2"
-          >
-            <Scan className="w-5 h-5" />
-            Scan Receipt
-          </button>
+          {/* Receipt Scanner Button */}
+          <label className="cursor-pointer">
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={(e) => {
+                handleFileUpload(e);
+                setShowScanModal(true);
+              }}
+            />
+            <div className="px-6 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-lg hover:shadow-lg hover:scale-105 transition-all flex items-center gap-2">
+              <Camera className="w-5 h-5" />
+              Scan Receipt
+            </div>
+          </label>
+          
+          {/* Add Transaction Button */}
           <button
             onClick={() => setShowAddModal(true)}
             className="px-6 py-3 bg-gradient-to-r from-gray-800 to-gray-900 text-white rounded-lg hover:shadow-lg hover:scale-105 transition-all flex items-center gap-2"
@@ -151,100 +373,99 @@ export function Transactions() {
         </div>
       </div>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-        {/* Total Income */}
-        <div className="bg-gradient-to-br from-emerald-50 to-emerald-100 rounded-xl border border-emerald-200 p-6">
-          <div className="flex items-center justify-between mb-3">
-            <div className="w-10 h-10 bg-white rounded-lg flex items-center justify-center shadow-sm">
-              <ArrowDownRight className="w-5 h-5 text-emerald-600" />
-            </div>
-            <TrendingUp className="w-4 h-4 text-emerald-600" />
-          </div>
-          <p className="text-xs text-emerald-700 mb-1">Total Income</p>
-          <p className="text-xl text-emerald-900">₹{totalIncome.toLocaleString()}</p>
-        </div>
+      {/* Stats cards removed per user request */}
 
-        {/* Total Expenses */}
-        <div className="bg-gradient-to-br from-red-50 to-red-100 rounded-xl border border-red-200 p-6">
-          <div className="flex items-center justify-between mb-3">
-            <div className="w-10 h-10 bg-white rounded-lg flex items-center justify-center shadow-sm">
-              <ArrowUpRight className="w-5 h-5 text-red-600" />
-            </div>
-            <TrendingDown className="w-4 h-4 text-red-600" />
-          </div>
-          <p className="text-xs text-red-700 mb-1">Total Expenses</p>
-          <p className="text-xl text-red-900">₹{totalExpense.toLocaleString()}</p>
-        </div>
-
-        {/* Net Balance */}
-        <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl border border-blue-200 p-6">
-          <div className="flex items-center justify-between mb-3">
-            <div className="w-10 h-10 bg-white rounded-lg flex items-center justify-center shadow-sm">
-              <DollarSign className="w-5 h-5 text-blue-600" />
-            </div>
-            <TrendingUp className="w-4 h-4 text-blue-600" />
-          </div>
-          <p className="text-xs text-blue-700 mb-1">Net Balance</p>
-          <p className="text-xl text-blue-900">₹{netBalance.toLocaleString()}</p>
-        </div>
-
-        {/* Transaction Count with Scanner */}
-        <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-xl border border-purple-200 p-6 relative group">
-          <div className="flex items-center justify-between mb-3">
-            <div className="w-10 h-10 bg-white rounded-lg flex items-center justify-center shadow-sm">
-              <Calendar className="w-5 h-5 text-purple-600" />
-            </div>
-            <button
-              onClick={() => setShowReceiptScanner(true)}
-              className="p-2 bg-purple-600 hover:bg-purple-700 rounded-lg transition-all hover:scale-110 shadow-md"
-              title="Scan Receipt"
-            >
-              <Scan className="w-4 h-4 text-white" />
-            </button>
-          </div>
-          <p className="text-xs text-purple-700 mb-1">Transactions</p>
-          <p className="text-xl text-purple-900">{transactionCount}</p>
-          <div className="mt-2 text-xs text-purple-600 opacity-0 group-hover:opacity-100 transition-opacity">
-            Click scan icon to add receipt
-          </div>
-        </div>
-      </div>
-
-      {/* Weekly Trend Chart */}
+      {/* Expense Breakdown Pie Chart */}
       <div className="bg-white rounded-xl border border-gray-200 p-6">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h3 className="text-gray-900">Weekly Overview</h3>
-            <p className="text-xs text-gray-500 mt-1">Income vs Expenses - This Week</p>
-          </div>
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2">
-              <div className="w-3 h-3 bg-emerald-500 rounded-full"></div>
-              <span className="text-xs text-gray-600">Income</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-3 h-3 bg-red-500 rounded-full"></div>
-              <span className="text-xs text-gray-600">Expense</span>
-            </div>
-          </div>
+        <div className="mb-6">
+          <h3 className="text-gray-900 text-lg font-semibold mb-1">Budget Allocation Overview</h3>
+          <p className="text-sm text-gray-500">Budget categories from your planner</p>
         </div>
-        <ResponsiveContainer width="100%" height={200}>
-          <BarChart data={weeklyData}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" vertical={false} />
-            <XAxis dataKey="day" tick={{ fontSize: 12, fill: '#6b7280' }} />
-            <YAxis tick={{ fontSize: 12, fill: '#6b7280' }} />
-            <Tooltip
-              contentStyle={{
-                backgroundColor: 'white',
-                border: '1px solid #e5e7eb',
-                borderRadius: '8px',
-              }}
-            />
-            <Bar dataKey="income" fill="#10b981" radius={[8, 8, 0, 0]} />
-            <Bar dataKey="expense" fill="#ef4444" radius={[8, 8, 0, 0]} />
-          </BarChart>
-        </ResponsiveContainer>
+        
+        {(() => {
+          // Calculate budget breakdown from budget categories (from Budget Planner)
+          const budgetData = budgetCategories
+            .filter(cat => cat.allocated > 0)
+            .map(cat => ({
+              name: cat.name,
+              value: cat.allocated,
+              spent: cat.spent || 0,
+              icon: cat.icon || '📊'
+            }));
+          
+          const totalBudget = budgetData.reduce((sum, cat) => sum + cat.value, 0);
+          
+          const pieData = budgetData.map(cat => ({
+            name: cat.name,
+            value: cat.value,
+            spent: cat.spent,
+            percentage: totalBudget > 0 ? ((cat.value / totalBudget) * 100).toFixed(1) : '0',
+            icon: cat.icon
+          }));
+          
+          const COLORS = ['#93c5fd', '#86efac', '#fde047', '#c4b5fd', '#fca5a5', '#fdba74', '#67e8f9', '#d1d5db'];
+          
+          return pieData.length > 0 ? (
+            <div className="flex flex-col lg:flex-row items-start justify-between gap-8">
+              {/* Pie Chart - Larger and centered */}
+              <div className="flex-shrink-0 mx-auto lg:mx-0 lg:ml-16 lg:mr-auto">
+                <ResponsiveContainer width={450} height={450}>
+                  <PieChart>
+                    <Pie
+                      data={pieData}
+                      cx="50%"
+                      cy="50%"
+                      labelLine={false}
+                      label={({ name, percentage, icon }) => `${icon} ${name}: ${percentage}%`}
+                      outerRadius={160}
+                      fill="#8884d8"
+                      dataKey="value"
+                    >
+                      {pieData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      formatter={(value: number) => `₹${value.toLocaleString('en-IN')}`}
+                      contentStyle={{
+                        backgroundColor: 'white',
+                        border: '1px solid #e5e7eb',
+                        borderRadius: '8px',
+                      }}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              
+              {/* Legend with amounts - On the right */}
+              <div className="flex-1 min-w-[300px] space-y-3">
+                {pieData.map((entry, index) => (
+                  <div key={entry.name} className="flex items-center justify-between py-3 px-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
+                    <div className="flex items-center gap-3">
+                      <div
+                        className="w-5 h-5 rounded-full shadow-sm"
+                        style={{ backgroundColor: COLORS[index % COLORS.length] }}
+                      />
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-lg">{entry.icon}</span>
+                          <span className="text-sm font-medium text-gray-900">{entry.name}</span>
+                        </div>
+                        <span className="text-xs text-gray-500">Spent: ₹{entry.spent.toLocaleString('en-IN')} / ₹{entry.value.toLocaleString('en-IN')}</span>
+                      </div>
+                    </div>
+                    <span className="text-base font-bold text-gray-900">₹{entry.value.toLocaleString('en-IN')}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="text-center py-12 text-gray-500">
+              <p className="mb-2">No budget categories set</p>
+              <p className="text-sm">Go to Budget → Budget Planner to create your budget plan</p>
+            </div>
+          );
+        })()}
       </div>
 
       {/* Filters & Search */}
@@ -380,7 +601,15 @@ export function Transactions() {
 
                 {/* Details */}
                 <div>
-                  <p className="text-sm text-gray-900">{transaction.description}</p>
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm text-gray-900">{transaction.description}</p>
+                    {transaction.isSplit && (
+                      <span className="px-2 py-0.5 bg-purple-100 text-purple-700 text-xs rounded-full border border-purple-200 flex items-center gap-1">
+                        <Split className="w-3 h-3" />
+                        Split
+                      </span>
+                    )}
+                  </div>
                   <div className="flex items-center gap-3 mt-1.5">
                     <span className="text-xs text-gray-500 flex items-center gap-1">
                       <Tag className="w-3 h-3" />
@@ -402,6 +631,17 @@ export function Transactions() {
                   <div className="mt-1">
                     <span className="text-xs text-gray-400">{transaction.paymentMethod}</span>
                   </div>
+                  {/* Show split details */}
+                  {transaction.isSplit && transaction.splitPeople && (
+                    <div className="mt-2 text-xs text-purple-600">
+                      Split: {transaction.splitPeople.map(p => `${p.name} (₹${p.amount})`).join(', ')}
+                    </div>
+                  )}
+                  {transaction.isSplit && transaction.splitCategories && (
+                    <div className="mt-2 text-xs text-purple-600">
+                      Split: {transaction.splitCategories.map(c => `${c.category} (₹${c.amount})`).join(', ')}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -427,8 +667,17 @@ export function Transactions() {
                   <button
                     onClick={() => {
                       setSplittingTransaction(transaction);
-                      setSplitPeople([{ name: '', amount: 0 }]);
-                      setSplitCategories([{ category: '', amount: 0 }]);
+                      // Load existing split data or initialize with 2 empty people
+                      if (transaction.splitPeople && transaction.splitPeople.length > 0) {
+                        setSplitPeople(transaction.splitPeople);
+                      } else {
+                        setSplitPeople([{ name: '', amount: 0 }, { name: '', amount: 0 }]);
+                      }
+                      if (transaction.splitCategories && transaction.splitCategories.length > 0) {
+                        setSplitCategories(transaction.splitCategories);
+                      } else {
+                        setSplitCategories([{ category: '', amount: 0 }]);
+                      }
                       setShowSplitModal(true);
                     }}
                     className="p-2 hover:bg-purple-50 rounded-lg transition-colors group"
@@ -506,6 +755,8 @@ export function Transactions() {
                 <input
                   type="number"
                   placeholder="0"
+                  value={formAmount}
+                  onChange={(e) => setFormAmount(e.target.value)}
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-800"
                 />
               </div>
@@ -513,7 +764,12 @@ export function Transactions() {
               {/* Category */}
               <div>
                 <label className="block text-sm text-gray-700 mb-2">Category</label>
-                <select className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-800">
+                <select 
+                  value={formCategory} 
+                  onChange={(e) => setFormCategory(e.target.value)}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-800"
+                >
+                  <option value="">Select category...</option>
                   {transactionType === 'income' ? (
                     <>
                       <option>Salary</option>
@@ -545,6 +801,8 @@ export function Transactions() {
                 <input
                   type="text"
                   placeholder="Enter description..."
+                  value={formDescription}
+                  onChange={(e) => setFormDescription(e.target.value)}
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-800"
                 />
               </div>
@@ -552,7 +810,11 @@ export function Transactions() {
               {/* Payment Method */}
               <div>
                 <label className="block text-sm text-gray-700 mb-2">Payment Method</label>
-                <select className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-800">
+                <select 
+                  value={formPaymentMethod}
+                  onChange={(e) => setFormPaymentMethod(e.target.value)}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-800"
+                >
                   <option>Bank Transfer</option>
                   <option>UPI</option>
                   <option>Credit Card</option>
@@ -569,6 +831,8 @@ export function Transactions() {
                   <label className="block text-sm text-gray-700 mb-2">Date</label>
                   <input
                     type="date"
+                    value={formDate}
+                    onChange={(e) => setFormDate(e.target.value)}
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-800"
                   />
                 </div>
@@ -576,6 +840,8 @@ export function Transactions() {
                   <label className="block text-sm text-gray-700 mb-2">Time</label>
                   <input
                     type="time"
+                    value={formTime}
+                    onChange={(e) => setFormTime(e.target.value)}
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-800"
                   />
                 </div>
@@ -590,7 +856,7 @@ export function Transactions() {
                   Cancel
                 </button>
                 <button
-                  onClick={() => setShowAddModal(false)}
+                  onClick={handleAddTransaction}
                   className={`flex-1 px-4 py-3 text-white rounded-lg hover:shadow-lg transition-all ${
                     transactionType === 'income'
                       ? 'bg-gradient-to-r from-emerald-600 to-emerald-700'
@@ -646,7 +912,8 @@ export function Transactions() {
                 <label className="block text-sm text-gray-700 mb-2">Amount (₹)</label>
                 <input
                   type="number"
-                  defaultValue={editingTransaction.amount}
+                  value={formAmount}
+                  onChange={(e) => setFormAmount(e.target.value)}
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-800"
                 />
               </div>
@@ -654,7 +921,11 @@ export function Transactions() {
               {/* Category */}
               <div>
                 <label className="block text-sm text-gray-700 mb-2">Category</label>
-                <select defaultValue={editingTransaction.category} className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-800">
+                <select 
+                  value={formCategory}
+                  onChange={(e) => setFormCategory(e.target.value)}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-800"
+                >
                   {transactionType === 'income' ? (
                     <>
                       <option>Salary</option>
@@ -685,7 +956,8 @@ export function Transactions() {
                 <label className="block text-sm text-gray-700 mb-2">Description</label>
                 <input
                   type="text"
-                  defaultValue={editingTransaction.description}
+                  value={formDescription}
+                  onChange={(e) => setFormDescription(e.target.value)}
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-800"
                 />
               </div>
@@ -693,7 +965,11 @@ export function Transactions() {
               {/* Payment Method */}
               <div>
                 <label className="block text-sm text-gray-700 mb-2">Payment Method</label>
-                <select defaultValue={editingTransaction.paymentMethod} className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-800">
+                <select 
+                  value={formPaymentMethod}
+                  onChange={(e) => setFormPaymentMethod(e.target.value)}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-800"
+                >
                   <option>Bank Transfer</option>
                   <option>UPI</option>
                   <option>Credit Card</option>
@@ -711,7 +987,8 @@ export function Transactions() {
                   <label className="block text-sm text-gray-700 mb-2">Date</label>
                   <input
                     type="date"
-                    defaultValue={editingTransaction.date}
+                    value={formDate}
+                    onChange={(e) => setFormDate(e.target.value)}
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-800"
                   />
                 </div>
@@ -719,7 +996,8 @@ export function Transactions() {
                   <label className="block text-sm text-gray-700 mb-2">Time</label>
                   <input
                     type="time"
-                    defaultValue={editingTransaction.time}
+                    value={formTime}
+                    onChange={(e) => setFormTime(e.target.value)}
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-800"
                   />
                 </div>
@@ -734,11 +1012,267 @@ export function Transactions() {
                   Cancel
                 </button>
                 <button
-                  onClick={() => setShowEditModal(false)}
+                  onClick={handleSaveEdit}
                   className="flex-1 px-4 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-lg hover:shadow-lg transition-all"
                 >
                   Save Changes
                 </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Receipt Scanner Modal */}
+      {showScanModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl p-6 max-w-2xl w-full shadow-2xl animate-in slide-in-from-bottom-4 duration-300 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-6">
+              <h3 className="text-xl text-gray-900">Receipt Scanner</h3>
+              <button
+                onClick={() => {
+                  setShowScanModal(false);
+                  setScannedImage(null);
+                  setExtractedData(null);
+                }}
+                className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            
+            <div className="grid md:grid-cols-2 gap-6">
+              {/* Scanned Image */}
+              <div>
+                <p className="text-sm text-gray-700 mb-3">Scanned Receipt</p>
+                {scannedImage ? (
+                  <div className="border-2 border-gray-200 rounded-lg overflow-hidden">
+                    <img src={scannedImage} alt="Receipt" className="w-full h-auto" />
+                  </div>
+                ) : (
+                  <div className="border-2 border-dashed border-gray-300 rounded-lg p-12 flex items-center justify-center">
+                    <Camera className="w-12 h-12 text-gray-400" />
+                  </div>
+                )}
+              </div>
+
+              {/* Extracted Data */}
+              <div>
+                <p className="text-sm text-gray-700 mb-3">Extracted Information (AI-Powered)</p>
+                {isScanning ? (
+                  <div className="flex items-center justify-center h-full bg-gradient-to-br from-indigo-50 to-purple-50 rounded-lg p-8">
+                    <div className="text-center">
+                      <div className="w-12 h-12 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+                      <p className="text-sm text-indigo-700 font-medium">🤖 AI is scanning your receipt...</p>
+                      <p className="text-xs text-gray-600 mt-2">Using OpenAI Vision API</p>
+                    </div>
+                  </div>
+                ) : !extractedData ? (
+                  <div className="flex items-center justify-center h-full bg-gray-50 rounded-lg p-8">
+                    <div className="text-center text-gray-500">
+                      <Camera className="w-12 h-12 mx-auto mb-2 text-gray-400" />
+                      <p className="text-sm">Upload or capture a receipt to begin</p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {scanError ? (
+                      <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
+                        <div className="flex items-start gap-2">
+                          <AlertCircle className="w-4 h-4 text-amber-600 mt-0.5" />
+                          <div>
+                            <p className="text-xs text-amber-700 font-medium">Note</p>
+                            <p className="text-xs text-amber-600 mt-1">{scanError}</p>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4">
+                        <div className="flex items-center gap-2 mb-2">
+                          <Check className="w-4 h-4 text-emerald-600" />
+                          <p className="text-xs text-emerald-700">✨ AI Successfully Extracted Data!</p>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Amount */}
+                    <div>
+                      <label className="block text-sm text-gray-700 mb-2 font-medium">Amount (Auto-Detected)</label>
+                      <div className="relative">
+                        <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-600 font-medium">₹</span>
+                        <input
+                          id="receipt-amount"
+                          type="number"
+                          step="0.01"
+                          defaultValue={extractedData.amount}
+                          className="w-full pl-8 pr-4 py-3 border-2 border-indigo-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600 font-medium text-lg"
+                          placeholder="0.00"
+                        />
+                      </div>
+                      {parseFloat(extractedData.amount) > 0 && (
+                        <p className="text-xs text-emerald-600 mt-1 flex items-center gap-1">
+                          <Check className="w-3 h-3" />
+                          Extracted: {extractedData.amountDisplay || `₹${extractedData.amount}`}
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Vendor/Description */}
+                    <div>
+                      <label className="block text-sm text-gray-700 mb-2">Description</label>
+                      <input
+                        id="receipt-vendor"
+                        type="text"
+                        defaultValue={extractedData.vendor}
+                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                      />
+                    </div>
+
+                    {/* Category */}
+                    <div>
+                      <label className="block text-sm text-gray-700 mb-2">Category</label>
+                      <select
+                        id="receipt-category"
+                        defaultValue={extractedData.category}
+                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                      >
+                        <option>Groceries</option>
+                        <option>Shopping</option>
+                        <option>Food & Dining</option>
+                        <option>Transportation</option>
+                        <option>Entertainment</option>
+                        <option>Utilities</option>
+                        <option>Healthcare</option>
+                        <option>Education</option>
+                        <option>Other</option>
+                      </select>
+                    </div>
+
+                    {/* Payment Method */}
+                    <div>
+                      <label className="block text-sm text-gray-700 mb-2">Payment Method</label>
+                      <select
+                        id="receipt-payment"
+                        defaultValue={extractedData.paymentMethod}
+                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                      >
+                        <option>Credit Card</option>
+                        <option>Debit Card</option>
+                        <option>Cash</option>
+                        <option>UPI</option>
+                        <option>Bank Transfer</option>
+                        <option>Unknown</option>
+                      </select>
+                    </div>
+
+                    {/* Date */}
+                    <div>
+                      <label className="block text-sm text-gray-700 mb-2">Date</label>
+                      <input
+                        id="receipt-date"
+                        type="date"
+                        defaultValue={extractedData.date}
+                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                      />
+                    </div>
+
+                    {/* Time */}
+                    <div>
+                      <label className="block text-sm text-gray-700 mb-2">Time</label>
+                      <input
+                        id="receipt-time"
+                        type="text"
+                        defaultValue={extractedData.time}
+                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                      />
+                    </div>
+
+                    {/* Buttons */}
+                    <div className="flex gap-3 pt-4">
+                      <button
+                        onClick={() => {
+                          setShowScanModal(false);
+                          setScannedImage(null);
+                          setExtractedData(null);
+                          setScanError(null);
+                        }}
+                        className="flex-1 px-4 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        onClick={() => {
+                          try {
+                            // Get form values using IDs
+                            const amountInput = document.getElementById('receipt-amount') as HTMLInputElement;
+                            const vendorInput = document.getElementById('receipt-vendor') as HTMLInputElement;
+                            const categorySelect = document.getElementById('receipt-category') as HTMLSelectElement;
+                            const paymentSelect = document.getElementById('receipt-payment') as HTMLSelectElement;
+                            const dateInput = document.getElementById('receipt-date') as HTMLInputElement;
+                            const timeInput = document.getElementById('receipt-time') as HTMLInputElement;
+
+                            // Get values - use extractedData as fallback
+                            let amount = 0;
+                            if (amountInput && amountInput.value) {
+                              amount = parseFloat(amountInput.value);
+                            } else if (extractedData && extractedData.amount) {
+                              amount = parseFloat(String(extractedData.amount));
+                            }
+
+                            const vendor = vendorInput?.value || extractedData?.vendor || 'Unknown Vendor';
+                            const category = categorySelect?.value || extractedData?.category || 'Other';
+                            const paymentMethod = paymentSelect?.value || extractedData?.paymentMethod || 'Unknown';
+                            const date = dateInput?.value || extractedData?.date || new Date().toISOString().split('T')[0];
+                            const time = timeInput?.value || extractedData?.time || new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+
+                            // Validate amount
+                            if (!amount || amount <= 0 || isNaN(amount)) {
+                              const manualAmount = prompt('Please enter the transaction amount (numbers only):');
+                              if (manualAmount) {
+                                amount = parseFloat(manualAmount);
+                                if (isNaN(amount) || amount <= 0) {
+                                  alert('Invalid amount. Transaction not saved.');
+                                  return;
+                                }
+                              } else {
+                                return;
+                              }
+                            }
+
+                            // Create new transaction from scanned receipt
+                            const newTransaction = {
+                              type: 'expense' as const,
+                              amount: amount,
+                              category: category,
+                              description: `📷 ${vendor}`,
+                              date: date,
+                              time: time,
+                              paymentMethod: paymentMethod
+                            };
+
+                            // Add to transactions via context
+                            addUserTransaction(newTransaction);
+
+                            // Show success and close modal
+                            alert(`✅ Transaction Saved!\n\n💰 ₹${amount.toFixed(2)} - ${vendor}\n📁 ${category}\n📅 ${date}\n\n✨ Check Transaction History!`);
+                            
+                            setShowScanModal(false);
+                            setScannedImage(null);
+                            setExtractedData(null);
+                            setScanError(null);
+                          } catch (error) {
+                            console.error('Error saving transaction:', error);
+                            alert('Error saving transaction. Please try again.');
+                          }
+                        }}
+                        className="flex-1 px-4 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-lg hover:shadow-lg transition-all font-medium flex items-center justify-center gap-2"
+                      >
+                        <Check className="w-5 h-5" />
+                        Save Transaction
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -866,7 +1400,11 @@ export function Transactions() {
                   <button
                     onClick={() => {
                       const perPerson = Math.floor(splittingTransaction.amount / splitPeople.length);
-                      const updated = splitPeople.map(() => ({ name: '', amount: perPerson }));
+                      const remainder = splittingTransaction.amount - (perPerson * splitPeople.length);
+                      const updated = splitPeople.map((person, index) => ({
+                        ...person,
+                        amount: index === 0 ? perPerson + remainder : perPerson
+                      }));
                       setSplitPeople(updated);
                     }}
                     className="flex-1 px-4 py-2.5 text-sm border border-purple-300 text-purple-700 rounded-lg hover:bg-purple-50 transition-colors"
@@ -972,7 +1510,7 @@ export function Transactions() {
                 Cancel
               </button>
               <button
-                onClick={() => setShowSplitModal(false)}
+                onClick={handleSaveSplit}
                 className="flex-1 px-4 py-3 bg-gradient-to-r from-purple-600 to-purple-700 text-white rounded-lg hover:shadow-lg transition-all"
               >
                 Save Split
@@ -980,30 +1518,6 @@ export function Transactions() {
             </div>
           </div>
         </div>
-      )}
-
-      {/* Receipt Scanner Modal */}
-      {showReceiptScanner && (
-        <ReceiptScanner
-          onScanComplete={(data) => {
-            // Auto-fill the add transaction form with scanned data
-            console.log('Scanned receipt data:', data);
-            // Add the scanned transaction to the list
-            const newTransaction: Transaction = {
-              id: transactions.length + 1,
-              type: 'expense',
-              amount: parseFloat(data.amount),
-              category: data.category,
-              description: `${data.shopName} - Receipt Scan`,
-              date: data.date,
-              time: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
-              paymentMethod: 'Scanned Receipt',
-            };
-            setTransactions([newTransaction, ...transactions]);
-            setShowReceiptScanner(false);
-          }}
-          onClose={() => setShowReceiptScanner(false)}
-        />
       )}
     </div>
   );

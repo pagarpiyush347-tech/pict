@@ -1,212 +1,215 @@
-import { Save, Bell, Target, Calendar } from 'lucide-react';
+import { Save, Bell, Target, Calendar, DollarSign, TrendingUp } from 'lucide-react';
 import { useState } from 'react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
+import { useAppData } from '../../contexts/AppDataContext';
 
 export function BudgetSettings() {
-  const [monthlyIncome, setMonthlyIncome] = useState(10000);
-  const [categories, setCategories] = useState([
-    { name: 'Stocks', budget: 3000, color: '#3b82f6', max: 10000 },
-    { name: 'Bonds', budget: 1500, color: '#8b5cf6', max: 10000 },
-    { name: 'Mutual Funds', budget: 2500, color: '#10b981', max: 10000 },
-    { name: 'Real Estate', budget: 2000, color: '#6b7280', max: 10000 },
-    { name: 'Cryptocurrency', budget: 1000, color: '#f59e0b', max: 10000 },
-  ]);
+  const { budgetCategories, setBudgetCategories } = useAppData();
+  const [notifications, setNotifications] = useState({
+    budgetWarnings: true,
+    overBudgetAlerts: true,
+    monthlyReports: true,
+    savingsGoals: false
+  });
 
-  const handleSliderChange = (index: number, value: number) => {
-    const newCategories = [...categories];
-    newCategories[index].budget = value;
-    setCategories(newCategories);
+  const totalBudget = budgetCategories.reduce((sum, cat) => sum + cat.allocated, 0);
+
+  const handleCategoryBudgetChange = (categoryId: string, newAmount: number) => {
+    setBudgetCategories(prev => prev.map(cat => 
+      cat.id === categoryId ? { ...cat, allocated: newAmount } : cat
+    ));
   };
 
-  const totalBudget = categories.reduce((sum, cat) => sum + cat.budget, 0);
+  const handleSaveSettings = () => {
+    // Save notification preferences to localStorage
+    localStorage.setItem('budgetNotifications', JSON.stringify(notifications));
+    alert('✅ Settings saved successfully!');
+  };
 
-  // Data for pie chart
-  const chartData = categories.map(cat => ({
-    name: cat.name,
-    value: cat.budget,
-    color: cat.color
-  }));
+  // Data for pie chart - only show categories with budget
+  const chartData = budgetCategories
+    .filter(cat => cat.allocated > 0)
+    .map(cat => ({
+      name: cat.name,
+      value: cat.allocated,
+      color: cat.color || '#3b82f6',
+      icon: cat.icon
+    }));
+
+  const COLORS = ['#3b82f6', '#8b5cf6', '#10b981', '#f59e0b', '#ef4444', '#06b6d4', '#8b5cf6', '#ec4899'];
 
   return (
     <div className="space-y-6">
-      {/* Monthly Budget Settings */}
-      <div className="bg-white rounded-xl border border-gray-200 p-6">
-        <div className="mb-6">
-          <h3 className="text-gray-900 mb-1">Monthly Budget Settings</h3>
-          <p className="text-sm text-gray-500">Set your monthly income and expense limits</p>
-        </div>
-
-        <div className="mb-6">
-          <label className="text-sm text-gray-700 mb-3 block">Monthly Income</label>
-          <div className="relative">
-            <span className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-500">$</span>
-            <input
-              type="number"
-              value={monthlyIncome}
-              onChange={(e) => setMonthlyIncome(Number(e.target.value))}
-              className="w-full pl-8 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-900"
-            />
+      {/* Header Card */}
+      <div className="bg-gradient-to-br from-gray-900 to-gray-800 rounded-xl p-6 text-white">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-2xl font-bold mb-2">Budget Settings</h2>
+            <p className="text-gray-300">Manage your budget categories and preferences</p>
+          </div>
+          <div className="hidden md:block p-4 bg-white/10 rounded-xl backdrop-blur-sm">
+            <DollarSign className="w-8 h-8" />
           </div>
         </div>
-
-        <div>
-          <h4 className="text-sm text-gray-900 mb-4">Expense Categories</h4>
-          <div className="space-y-5">
-            {categories.map((category, index) => (
-              <div key={index}>
-                <div className="flex items-center justify-between mb-2">
-                  <label className="text-sm text-gray-700">{category.name}</label>
-                  <div className="px-3 py-1 bg-blue-600 text-white rounded text-xs">
-                    ${category.budget}
-                  </div>
-                </div>
-                <input
-                  type="range"
-                  min="0"
-                  max={category.max}
-                  step="100"
-                  value={category.budget}
-                  onChange={(e) => handleSliderChange(index, Number(e.target.value))}
-                  className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer slider"
-                  style={{
-                    background: `linear-gradient(to right, ${category.color} 0%, ${category.color} ${(category.budget / category.max) * 100}%, #e5e7eb ${(category.budget / category.max) * 100}%, #e5e7eb 100%)`
-                  }}
-                />
-              </div>
-            ))}
+        <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="bg-white/10 backdrop-blur-sm rounded-lg p-4">
+            <p className="text-sm text-gray-300 mb-1">Total Budget</p>
+            <p className="text-2xl font-bold">₹{totalBudget.toLocaleString('en-IN')}</p>
+          </div>
+          <div className="bg-white/10 backdrop-blur-sm rounded-lg p-4">
+            <p className="text-sm text-gray-300 mb-1">Categories</p>
+            <p className="text-2xl font-bold">{budgetCategories.filter(c => c.allocated > 0).length}</p>
+          </div>
+          <div className="bg-white/10 backdrop-blur-sm rounded-lg p-4">
+            <p className="text-sm text-gray-300 mb-1">Active Alerts</p>
+            <p className="text-2xl font-bold">{Object.values(notifications).filter(Boolean).length}</p>
           </div>
         </div>
       </div>
-
-      {/* Budget Allocation Chart */}
+      {/* Category Budget Adjustments */}
       <div className="bg-white rounded-xl border border-gray-200 p-6">
         <div className="mb-6">
-          <h3 className="text-gray-900 mb-1">Budget Allocation</h3>
-          <p className="text-sm text-gray-500">Visual breakdown of your budget</p>
+          <h3 className="text-gray-900 mb-1 flex items-center gap-2">
+            <TrendingUp className="w-5 h-5" />
+            Category Budget Limits
+          </h3>
+          <p className="text-sm text-gray-500">Adjust budget allocation for each category</p>
         </div>
 
-        <div className="flex flex-col md:flex-row items-center gap-8">
-          {/* Pie Chart */}
-          <div className="flex-1 w-full">
-            <ResponsiveContainer width="100%" height={300}>
-              <PieChart>
-                <Pie
-                  data={chartData}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={70}
-                  outerRadius={100}
-                  paddingAngle={2}
-                  dataKey="value"
-                >
-                  {chartData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.color} />
-                  ))}
-                </Pie>
-                <Tooltip 
-                  formatter={(value: number) => `$${value.toLocaleString()}`}
-                  contentStyle={{
-                    backgroundColor: 'white',
-                    border: '1px solid #e5e7eb',
-                    borderRadius: '8px',
-                  }}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-
-          {/* Legend */}
-          <div className="flex-1 space-y-3">
-            {categories.map((category, index) => {
-              const percentage = totalBudget > 0 ? ((category.budget / totalBudget) * 100).toFixed(1) : 0;
-              return (
-                <div key={index} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+        <div className="space-y-6">
+          {budgetCategories.filter(cat => cat.allocated > 0).map((category) => {
+            const percentSpent = category.allocated > 0 ? (category.spent / category.allocated) * 100 : 0;
+            return (
+              <div key={category.id} className="p-5 bg-gray-50 rounded-xl border border-gray-200">
+                <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-3">
-                    <div 
-                      className="w-4 h-4 rounded-full"
-                      style={{ backgroundColor: category.color }}
-                    />
-                    <span className="text-sm text-gray-700">{category.name}</span>
+                    <div className="w-12 h-12 bg-white rounded-xl flex items-center justify-center text-2xl shadow-sm border border-gray-200">
+                      {category.icon}
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium text-gray-900">{category.name}</label>
+                      <p className="text-xs text-gray-500">
+                        Spent: ₹{category.spent.toLocaleString('en-IN')} ({percentSpent.toFixed(0)}%)
+                      </p>
+                    </div>
                   </div>
                   <div className="text-right">
-                    <p className="text-sm text-gray-900">${category.budget.toLocaleString()}</p>
-                    <p className="text-xs text-gray-500">{percentage}%</p>
+                    <input
+                      type="number"
+                      value={category.allocated}
+                      onChange={(e) => handleCategoryBudgetChange(category.id, Number(e.target.value))}
+                      className="w-32 px-3 py-2 text-right border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-900 font-medium"
+                      min="0"
+                      step="100"
+                    />
+                    <p className="text-xs text-gray-500 mt-1">Budget limit</p>
                   </div>
                 </div>
-              );
-            })}
-            <div className="pt-3 border-t border-gray-200">
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-gray-900">Total Budget</span>
-                <span className="text-sm text-gray-900">${totalBudget.toLocaleString()}</span>
+                <div className="relative w-full bg-gray-200 rounded-full h-2 overflow-hidden">
+                  <div
+                    className="h-2 rounded-full transition-all duration-300"
+                    style={{ 
+                      width: `${Math.min(percentSpent, 100)}%`,
+                      backgroundColor: percentSpent > 100 ? '#ef4444' : percentSpent >= 80 ? '#f59e0b' : '#10b981'
+                    }}
+                  />
+                </div>
               </div>
-            </div>
-          </div>
+            );
+          })}
         </div>
       </div>
 
-      {/* Notifications */}
+      {/* Budget Allocation Visualization */}
       <div className="bg-white rounded-xl border border-gray-200 p-6">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="p-3 bg-yellow-100 rounded-lg">
-            <Bell className="w-6 h-6 text-yellow-600" />
-          </div>
-          <div>
-            <h3 className="text-gray-900">Notifications & Alerts</h3>
-            <p className="text-sm text-gray-500">Manage budget alerts and reminders</p>
-          </div>
+        <div className="mb-6">
+          <h3 className="text-gray-900 mb-1">Budget Distribution</h3>
+          <p className="text-sm text-gray-500">Visual breakdown of your budget allocation</p>
         </div>
 
-        <div className="space-y-4">
-          <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
-            <div>
-              <p className="text-sm text-gray-900 mb-1">Budget Warnings</p>
-              <p className="text-xs text-gray-500">Alert when spending reaches 80% of budget</p>
+        {chartData.length > 0 ? (
+          <div className="flex flex-col lg:flex-row items-center gap-8">
+            {/* Pie Chart */}
+            <div className="flex-shrink-0">
+              <ResponsiveContainer width={350} height={350}>
+                <PieChart>
+                  <Pie
+                    data={chartData}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={80}
+                    outerRadius={130}
+                    paddingAngle={3}
+                    dataKey="value"
+                  >
+                    {chartData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip 
+                    formatter={(value: number) => `₹${value.toLocaleString('en-IN')}`}
+                    contentStyle={{
+                      backgroundColor: 'white',
+                      border: '1px solid #e5e7eb',
+                      borderRadius: '8px',
+                      padding: '8px 12px'
+                    }}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
             </div>
-            <label className="relative inline-flex items-center cursor-pointer">
-              <input type="checkbox" defaultChecked className="sr-only peer" />
-              <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-gray-900"></div>
-            </label>
-          </div>
 
-          <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
-            <div>
-              <p className="text-sm text-gray-900 mb-1">Over Budget Alerts</p>
-              <p className="text-xs text-gray-500">Notify when exceeding category budget</p>
+            {/* Legend */}
+            <div className="flex-1 w-full space-y-3">
+              {chartData.map((item, index) => {
+                const percentage = totalBudget > 0 ? ((item.value / totalBudget) * 100).toFixed(1) : 0;
+                return (
+                  <div key={index} className="flex items-center justify-between p-4 bg-gray-50 rounded-xl hover:bg-gray-100 transition-colors border border-gray-200">
+                    <div className="flex items-center gap-3">
+                      <div 
+                        className="w-6 h-6 rounded-lg shadow-sm"
+                        style={{ backgroundColor: COLORS[index % COLORS.length] }}
+                      />
+                      <div className="flex items-center gap-2">
+                        <span className="text-xl">{item.icon}</span>
+                        <span className="text-sm font-medium text-gray-900">{item.name}</span>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-base font-bold text-gray-900">₹{item.value.toLocaleString('en-IN')}</p>
+                      <p className="text-xs text-gray-500">{percentage}% of total</p>
+                    </div>
+                  </div>
+                );
+              })}
+              <div className="pt-3 mt-3 border-t-2 border-gray-200">
+                <div className="flex items-center justify-between p-3 bg-gradient-to-r from-gray-900 to-gray-800 rounded-xl text-white">
+                  <span className="font-semibold">Total Budget</span>
+                  <span className="text-lg font-bold">₹{totalBudget.toLocaleString('en-IN')}</span>
+                </div>
+              </div>
             </div>
-            <label className="relative inline-flex items-center cursor-pointer">
-              <input type="checkbox" defaultChecked className="sr-only peer" />
-              <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-gray-900"></div>
-            </label>
           </div>
-
-          <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
-            <div>
-              <p className="text-sm text-gray-900 mb-1">Monthly Reports</p>
-              <p className="text-xs text-gray-500">Receive monthly spending summary via email</p>
-            </div>
-            <label className="relative inline-flex items-center cursor-pointer">
-              <input type="checkbox" defaultChecked className="sr-only peer" />
-              <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-gray-900"></div>
-            </label>
+        ) : (
+          <div className="text-center py-12 text-gray-500">
+            <p className="mb-2">No budget categories set</p>
+            <p className="text-sm">Go to Budget Planner to create your budget</p>
           </div>
-
-          <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
-            <div>
-              <p className="text-sm text-gray-900 mb-1">Savings Goals</p>
-              <p className="text-xs text-gray-500">Track progress towards savings targets</p>
-            </div>
-            <label className="relative inline-flex items-center cursor-pointer">
-              <input type="checkbox" className="sr-only peer" />
-              <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-gray-900"></div>
-            </label>
-          </div>
-        </div>
+        )}
       </div>
 
       {/* Save Button */}
-      <div className="flex justify-end">
-        <button className="px-6 py-3 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors flex items-center gap-2">
+      <div className="flex justify-end gap-3">
+        <button 
+          onClick={() => window.location.reload()}
+          className="px-6 py-3 bg-white border-2 border-gray-300 text-gray-700 rounded-xl hover:bg-gray-50 transition-colors flex items-center gap-2 font-medium"
+        >
+          Reset
+        </button>
+        <button 
+          onClick={handleSaveSettings}
+          className="px-8 py-3 bg-gradient-to-r from-gray-900 to-gray-800 text-white rounded-xl hover:shadow-lg hover:scale-105 transition-all flex items-center gap-2 font-medium"
+        >
           <Save className="w-5 h-5" />
           Save Settings
         </button>

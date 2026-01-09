@@ -13,7 +13,9 @@ import {
   Calculator,
   Users,
   LogOut,
-  User
+  User,
+  TrendingUp,
+  BookOpen
 } from 'lucide-react';
 import { useAppData } from '../contexts/AppDataContext';
 import { useAuth } from '../contexts/AuthContext';
@@ -26,16 +28,16 @@ interface SidebarProps {
 }
 
 const baseMenuItems = [
-  { icon: LayoutDashboard, label: 'Dashboard' },
+  { icon: TrendingUp, label: 'Financial Overview' },
   { icon: ArrowLeftRight, label: 'Transactions' },
+  { icon: Wallet, label: 'Budget' },
+  { icon: Target, label: 'Savings Goals' },
+  { icon: BookOpen, label: 'Money Basics' },
+  { icon: LayoutDashboard, label: 'Dashboard' },
   { icon: FileText, label: 'Paper Trading' },
   { icon: Brain, label: 'Investment Quiz' },
-  { icon: Briefcase, label: 'Portfolio' },
-  { icon: Target, label: 'Savings Goals' },
-  { icon: Calculator, label: 'Investment Calculators' },
-  { icon: Wallet, label: 'Budget' },
   { icon: FileBarChart, label: 'Reports' },
-  { icon: Newspaper, label: 'Market News' },
+  { icon: Briefcase, label: 'Portfolio' },
 ];
 
 const advisorMenuItem = { icon: Users, label: 'Advisor Dashboard' };
@@ -91,7 +93,6 @@ export function Sidebar({ activeMenu, setActiveMenu, isOpen, onClose }: SidebarP
           {menuItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeMenu === item.label;
-            const isAdvisorDashboard = item.label === 'Advisor Dashboard';
             return (
               <button
                 key={item.label}
@@ -101,7 +102,7 @@ export function Sidebar({ activeMenu, setActiveMenu, isOpen, onClose }: SidebarP
                 }}
                 className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors ${
                   isActive
-                    ? isAdvisorDashboard
+                    ? isAdvisor
                       ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white'
                       : 'bg-gray-900 text-white'
                     : 'text-gray-700 hover:bg-gray-50'

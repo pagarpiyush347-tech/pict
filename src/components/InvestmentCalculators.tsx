@@ -16,19 +16,6 @@ export function InvestmentCalculators() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="bg-gradient-to-r from-gray-900 via-gray-800 to-gray-900 rounded-2xl p-8 text-white shadow-lg">
-        <div className="flex items-center gap-3 mb-2">
-          <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-purple-600 rounded-xl flex items-center justify-center">
-            <Calculator className="w-6 h-6 text-white" />
-          </div>
-          <div>
-            <h1 className="text-white">Investment Calculators</h1>
-            <p className="text-gray-300 text-sm">Smart tools to plan your financial future</p>
-          </div>
-        </div>
-      </div>
-
       {/* Calculator Type Selection */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {calculators.map((calc) => {

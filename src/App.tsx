@@ -10,6 +10,8 @@ import { MarketNews } from './components/MarketNews';
 import { SavingsGoals } from './components/SavingsGoals';
 import { InvestmentCalculators } from './components/InvestmentCalculators';
 import { AdvisorDashboard } from './components/AdvisorDashboard';
+import { FinancialOverview } from './components/FinancialOverview';
+import { FinancialBasics } from './components/FinancialBasics';
 import { Profile } from './components/Profile';
 import { Login } from './components/Login';
 import { Sidebar } from './components/Sidebar';
@@ -17,6 +19,7 @@ import { Header } from './components/Header';
 import { ChatbaseIntegration } from './components/ChatbaseIntegration';
 import { AppDataProvider } from './contexts/AppDataContext';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { NotificationProvider } from './contexts/NotificationContext';
 
 function AppContent() {
   const [activeMenu, setActiveMenu] = useState('Dashboard');
@@ -27,6 +30,8 @@ function AppContent() {
     switch (activeMenu) {
       case 'Advisor Dashboard':
         return isAdvisor ? <AdvisorDashboard /> : <Dashboard />;
+      case 'Financial Overview':
+        return <FinancialOverview onNavigate={setActiveMenu} />;
       case 'Transactions':
         return <Transactions />;
       case 'Paper Trading':
@@ -37,14 +42,14 @@ function AppContent() {
         return <Portfolio />;
       case 'Savings Goals':
         return <SavingsGoals />;
-      case 'Investment Calculators':
-        return <InvestmentCalculators />;
       case 'Budget':
         return <Budget />;
       case 'Reports':
         return <Reports />;
       case 'Market News':
         return <MarketNews />;
+      case 'Money Basics':
+        return <FinancialBasics />;
       case 'Profile':
         return <Profile />;
       case 'Dashboard':
@@ -96,7 +101,9 @@ function AppContent() {
 export default function App() {
   return (
     <AuthProvider>
-      <AppContent />
+      <NotificationProvider>
+        <AppContent />
+      </NotificationProvider>
     </AuthProvider>
   );
 }

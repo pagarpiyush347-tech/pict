@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { BudgetOverview } from './Budget/BudgetOverview';
-import { ExpenseTracking } from './Budget/ExpenseTracking';
 import { BudgetSettings } from './Budget/BudgetSettings';
-import { AIBudgetAssistant } from './AIBudgetAssistant';
+import { BudgetPlanner } from './Budget/BudgetPlanner';
 
 export function Budget() {
-  const [activeTab, setActiveTab] = useState<'overview' | 'tracking' | 'settings' | 'ai-assistant'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'planner' | 'settings'>('overview');
 
   return (
     <div className="space-y-6">
@@ -31,43 +30,21 @@ export function Budget() {
             Budget Overview
           </button>
           <button
-            onClick={() => setActiveTab('tracking')}
+            onClick={() => setActiveTab('planner')}
             className={`pb-3 px-1 border-b-2 transition-colors ${
-              activeTab === 'tracking'
+              activeTab === 'planner'
                 ? 'border-gray-900 text-gray-900'
                 : 'border-transparent text-gray-500 hover:text-gray-700'
             }`}
           >
-            Expense Tracking
-          </button>
-          <button
-            onClick={() => setActiveTab('settings')}
-            className={`pb-3 px-1 border-b-2 transition-colors ${
-              activeTab === 'settings'
-                ? 'border-gray-900 text-gray-900'
-                : 'border-transparent text-gray-500 hover:text-gray-700'
-            }`}
-          >
-            Budget Settings
-          </button>
-          <button
-            onClick={() => setActiveTab('ai-assistant')}
-            className={`pb-3 px-1 border-b-2 transition-colors ${
-              activeTab === 'ai-assistant'
-                ? 'border-gray-900 text-gray-900'
-                : 'border-transparent text-gray-500 hover:text-gray-700'
-            }`}
-          >
-            AI Budget Assistant
+            Budget Planner (AI)
           </button>
         </div>
       </div>
 
       {/* Content */}
       {activeTab === 'overview' && <BudgetOverview />}
-      {activeTab === 'tracking' && <ExpenseTracking />}
-      {activeTab === 'settings' && <BudgetSettings />}
-      {activeTab === 'ai-assistant' && <AIBudgetAssistant />}
+      {activeTab === 'planner' && <BudgetPlanner />}
     </div>
   );
 }

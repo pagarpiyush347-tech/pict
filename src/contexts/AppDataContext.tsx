@@ -26,10 +26,33 @@ interface AppDataContextType {
   totalExpenses: number;
   budgetCategories: BudgetCategory[];
   setBudgetCategories: (categories: BudgetCategory[] | ((prev: BudgetCategory[]) => BudgetCategory[])) => void;
+  budgetExpenses: BudgetExpense[];
+  addBudgetExpense: (expense: Omit<BudgetExpense, 'id'>) => void;
   
   // Savings Goals
   savingsGoals: SavingsGoal[];
   setSavingsGoals: (goals: SavingsGoal[] | ((prev: SavingsGoal[]) => SavingsGoal[])) => void;
+  
+  // User Transactions (Income/Expense)
+  userTransactions: UserTransaction[];
+  setUserTransactions: (transactions: UserTransaction[] | ((prev: UserTransaction[]) => UserTransaction[])) => void;
+  addUserTransaction: (transaction: Omit<UserTransaction, 'id'>) => void;
+  updateUserTransaction: (id: number, transaction: UserTransaction) => void;
+  deleteUserTransaction: (id: number) => void;
+}
+
+export interface UserTransaction {
+  id: number;
+  type: 'income' | 'expense';
+  amount: number;
+  category: string;
+  description: string;
+  date: string;
+  time: string;
+  paymentMethod: string;
+  splitPeople?: { name: string; amount: number }[];
+  splitCategories?: { category: string; amount: number }[];
+  isSplit?: boolean;
 }
 
 export interface BudgetCategory {
@@ -39,6 +62,14 @@ export interface BudgetCategory {
   spent: number;
   icon: string;
   color: string;
+}
+
+export interface BudgetExpense {
+  id: string;
+  description: string;
+  category: string;
+  amount: number;
+  date: string; // ISO date string
 }
 
 export interface SavingsGoal {
@@ -116,12 +147,45 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [stocks, setStocks] = useState<Stock[]>(initialStocks);
   
-  // Budget State
-  const [budgetCategories, setBudgetCategories] = useState<BudgetCategory[]>(initialBudgetCategories);
+  // Budget State - Load from localStorage or use initial data
+  const [budgetCategories, setBudgetCategories] = useState<BudgetCategory[]>(() => {
+    const saved = localStorage.getItem('budgetCategories');
+    return saved ? JSON.parse(saved) : initialBudgetCategories;
+  });
+  const [budgetExpenses, setBudgetExpenses] = useState<BudgetExpense[]>(() => {
+    const saved = localStorage.getItem('budgetExpenses');
+    return saved ? JSON.parse(saved) : [];
+  });
   
-  // Savings Goals State
-  const [savingsGoals, setSavingsGoals] = useState<SavingsGoal[]>(initialSavingsGoals);
+  // Savings Goals State - Load from localStorage or use initial data
+  const [savingsGoals, setSavingsGoals] = useState<SavingsGoal[]>(() => {
+    const saved = localStorage.getItem('savingsGoals');
+    return saved ? JSON.parse(saved) : initialSavingsGoals;
+  });
   
+  // User Transactions State - Load from localStorage
+  const [userTransactions, setUserTransactions] = useState<UserTransaction[]>(() => {
+    const saved = localStorage.getItem('userTransactions');
+    return saved ? JSON.parse(saved) : [];
+  });
+  
+  // Persist data to localStorage whenever it changes
+  useEffect(() => {
+    localStorage.setItem('savingsGoals', JSON.stringify(savingsGoals));
+  }, [savingsGoals]);
+
+  useEffect(() => {
+    localStorage.setItem('budgetCategories', JSON.stringify(budgetCategories));
+  }, [budgetCategories]);
+
+  useEffect(() => {
+    localStorage.setItem('budgetExpenses', JSON.stringify(budgetExpenses));
+  }, [budgetExpenses]);
+
+  useEffect(() => {
+    localStorage.setItem('userTransactions', JSON.stringify(userTransactions));
+  }, [userTransactions]);
+
   // Calculate portfolio metrics
   const portfolioValue = positions.reduce((sum, pos) => sum + pos.currentValue, 0) + paperTradingBalance;
   const totalPnL = portfolioValue - 100000;
@@ -130,6 +194,20 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   // Calculate budget metrics
   const monthlyBudget = budgetCategories.reduce((sum, cat) => sum + cat.allocated, 0);
   const totalExpenses = budgetCategories.reduce((sum, cat) => sum + cat.spent, 0);
+
+  // Budget functions
+  const addBudgetExpense = (expense: Omit<BudgetExpense, 'id'>) => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const newExpense: BudgetExpense = { id, ...expense };
+    setBudgetExpenses(prev => [newExpense, ...prev]);
+
+    // Increment spent in the matching category
+    setBudgetCategories(prev => prev.map(cat =>
+      cat.name === expense.category
+        ? { ...cat, spent: (cat.spent || 0) + (expense.amount || 0) }
+        : cat
+    ));
+  };
   
   // Real-time stock price updates every 15 seconds
   useEffect(() => {
@@ -291,8 +369,83 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     totalExpenses,
     budgetCategories,
     setBudgetCategories,
+    budgetExpenses,
+    addBudgetExpense,
     savingsGoals,
     setSavingsGoals,
+    userTransactions,
+    setUserTransactions,
+    addUserTransaction: (transaction: Omit<UserTransaction, 'id'>) => {
+      const id = Date.now();
+      const newTransaction: UserTransaction = { id, ...transaction };
+      setUserTransactions(prev => [newTransaction, ...prev]);
+      
+      // If it's an expense, also add to budget expenses
+      if (transaction.type === 'expense') {
+        addBudgetExpense({
+          description: transaction.description,
+          category: transaction.category,
+          amount: transaction.amount,
+          date: transaction.date
+        });
+      }
+    },
+    updateUserTransaction: (id: number, transaction: UserTransaction) => {
+      setUserTransactions(prev => prev.map(t => t.id === id ? transaction : t));
+      
+      // Update budget expense if it's an expense transaction
+      if (transaction.type === 'expense') {
+        // Find and update the corresponding budget expense
+        setBudgetExpenses(prev => {
+          const expenseIndex = prev.findIndex(e => 
+            e.description === transaction.description && 
+            e.date === transaction.date
+          );
+          if (expenseIndex !== -1) {
+            const updated = [...prev];
+            updated[expenseIndex] = {
+              ...updated[expenseIndex],
+              description: transaction.description,
+              category: transaction.category,
+              amount: transaction.amount,
+              date: transaction.date
+            };
+            return updated;
+          }
+          return prev;
+        });
+        
+        // Update budget category spent amount
+        setBudgetCategories(prev => prev.map(cat => {
+          const categoryExpenses = budgetExpenses.filter(e => e.category === cat.name);
+          const totalSpent = categoryExpenses.reduce((sum, e) => sum + e.amount, 0);
+          return { ...cat, spent: totalSpent };
+        }));
+      }
+    },
+    deleteUserTransaction: (id: number) => {
+      const transaction = userTransactions.find(t => t.id === id);
+      setUserTransactions(prev => prev.filter(t => t.id !== id));
+      
+      // Remove from budget expenses if it's an expense
+      if (transaction && transaction.type === 'expense') {
+        setBudgetExpenses(prev => {
+          const filtered = prev.filter(e => 
+            !(e.description === transaction.description && 
+              e.date === transaction.date &&
+              e.amount === transaction.amount)
+          );
+          return filtered;
+        });
+        
+        // Update budget category spent amount
+        setBudgetCategories(prev => prev.map(cat => {
+          const categoryExpenses = budgetExpenses.filter(e => e.category === cat.name);
+          const totalSpent = categoryExpenses.reduce((sum, e) => sum + e.amount, 0);
+          return { ...cat, spent: totalSpent };
+        }));
+      }
+    },
   };
 
   return <AppDataContext.Provider value={value}>{children}</AppDataContext.Provider>;
